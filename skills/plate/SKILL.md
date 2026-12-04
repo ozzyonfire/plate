@@ -132,6 +132,22 @@ Full yaml reference: [references/yaml.md](references/yaml.md).
 - Keep text well inside the safe zone visually: on round labels ~7 mm from the cut reads right even
   though the technical minimum is 3 mm.
 
+## Score objects, not just the page
+
+Area agreement hides wrong shapes: icons can be the right colour in the right place and still be
+drawn wrong. Give every meaningful object an `importance:` so verify scores it on its own (area and
+outlines) and names the worst. Fix worst-first with `plate trace` + `plate preview`, then rebuild:
+new shapes meet old neighbours, and the sliver check finds the seams. Keep every drawing inside its
+SVG's viewBox (`W-SVG-OUTSIDE-VIEWBOX`).
+
+## Write down intent
+
+The yaml records what you understood while authoring: every later check and review pass runs against
+it. Name elements for what they are (`cup`, not `vec7`). Comment the *why* wherever something could
+look like a mistake: deliberate overlaps, intended thin lines, shared construction points, departures
+from a reference. Anything a tool must act on becomes a field instead (`thin_ok`, `accepted:` with a
+reason). When you hand a review to a subagent, give it the job yaml with its comments, not just images.
+
 ## Working with people
 
 - **Meetings and feedback:** write the notes to the job's `notes.md` first and don't change the design

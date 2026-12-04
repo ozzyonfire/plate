@@ -1,7 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="184" height="170" viewBox="860 950 184 170">
-<rect x="860" y="950" width="184" height="170" fill="none"/>
-
-<path d="M 908 1005 Q 899 993 908 982 Q 917 971 908 958" fill="none" stroke="#fae0bc" stroke-width="5" stroke-linecap="round"/><path d="M 926 1005 Q 917 993 926 982 Q 935 971 926 958" fill="none" stroke="#fae0bc" stroke-width="5" stroke-linecap="round"/><path d="M 944 1005 Q 935 993 944 982 Q 953 971 944 958" fill="none" stroke="#fae0bc" stroke-width="5" stroke-linecap="round"/>
-<circle cx="1010" cy="1060" r="21" fill="none" stroke="#13110d" stroke-width="13"/>
-<path d="M 864 1024 H 1002 V 1046 Q 1002 1116 933 1116 Q 864 1116 864 1046 Z" fill="#fae0bc"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="175" height="170" viewBox="860 950 175 170">
+<!-- Mug, v2. Reference pixels, measured with `plate trace` (box 850,940,200,185).
+     Deep bowl: flat rim 867-988 at y 1025, sides curving in to a narrow foot that sits on the cream rule
+     below (y 1115), so bowl and rule read as one shape. Handle: a black D attached to the black block's
+     right edge (cup_bg ends at 992 px; the D starts under it, its cream inside starts exactly at it), cream inside. Steam: three S-wisps, 23 px apart. -->
+<rect x="860" y="950" width="175" height="170" fill="none"/>
+<path d="M 988 1026 H 994 A 34 34 0 0 1 994 1094 H 988 Z" fill="#13110d"/>
+<path d="M 992 1041 H 995 A 19 19 0 0 1 995 1079 H 992 Z" fill="#fae0bc"/>
+<path d="M 867 1025 H 988 V 1044 C 986 1075 970 1100 947 1116 L 909 1116 C 884 1100 868 1075 867 1044 Z" fill="#fae0bc"/>
+<g fill="none" stroke="#fae0bc" stroke-width="5" stroke-linecap="round">
+<path d="M 903 1007 C 893 996 899 988 905 981 C 912 973 912 963 904 956"/>
+<path d="M 926 1007 C 916 996 922 988 928 981 C 935 973 935 963 927 956"/>
+<path d="M 950 1007 C 940 996 946 988 952 981 C 959 973 959 963 951 956"/>
+</g>
 </svg>

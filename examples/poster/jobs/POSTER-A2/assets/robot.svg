@@ -1,9 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="138" height="166" viewBox="664 958 138 166">
-<rect x="664" y="958" width="138" height="166" fill="none"/>
-
-<line x1="733" y1="1000" x2="733" y2="980" stroke="#fae0bc" stroke-width="6"/><circle cx="733" cy="972" r="11" fill="#fae0bc"/>
-<rect x="668" y="1000" width="130" height="86" rx="36" fill="#fae0bc"/>
-<rect x="688" y="1020" width="90" height="46" rx="23" fill="#13110d"/>
-<circle cx="712" cy="1043" r="12" fill="#fae0bc"/><circle cx="755" cy="1043" r="12" fill="#fae0bc"/>
-<rect x="690" y="1092" width="88" height="30" rx="4" fill="#fae0bc"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="143" height="172" viewBox="664 958 143 172">
+<!-- Robot, v2. Reference pixels, corners measured with `plate trace` (box 660,950,145,175).
+     Head 665-807 x 1007-1089 (rounded, rx 34; the reference is 665-804, where the black ends. Here red_post
+     starts at 805, so the head runs 2 px onto it to avoid a black hairline); screen 681-789 x 1023-1074; eyes r 10.5 at y 1048.5;
+     neck: cream frame around a black slot; body bar runs down to the yellow baseline (y 1130). -->
+<rect x="664" y="958" width="143" height="172" fill="none"/>
+<rect x="730" y="980" width="6" height="30" fill="#fae0bc"/>
+<circle cx="733" cy="972" r="13" fill="#fae0bc"/>
+<rect x="697" y="1080" width="74" height="24" rx="3" fill="#fae0bc"/>
+<rect x="680" y="1102" width="108" height="28" fill="#fae0bc"/>
+<rect x="665" y="1007" width="142" height="82" rx="34" ry="32" fill="#fae0bc"/>
+<rect x="681" y="1023" width="108" height="51" rx="22" fill="#13110d"/>
+<circle cx="712.5" cy="1048.5" r="10.5" fill="#fae0bc"/><circle cx="757.5" cy="1048.5" r="10.5" fill="#fae0bc"/>
+<rect x="705" y="1091" width="58" height="10" rx="2" fill="#13110d"/>
 </svg>

@@ -417,3 +417,106 @@ Rather than lowering a threshold, a job can now list `accepted:` findings with a
 The subagent's whole scan processed about 1 % of what the main session did, because it started with an
 empty context. That's the strongest argument so far for splitting work this way: hand an image-heavy
 read to a fresh, read-only agent, then *verify* what it returns in the main session.
+
+### Insight: the yaml is where the understanding gets written down
+
+Looking at a paired tile of the controller and the mug (build | AI reference | reference outlines over
+the build: `docs/images/paired-tile-controller-mug.png`), the user asked whether this means the agent
+has to understand the poster semantically to know which parts to compare. My first answer was "no,
+the yaml already has the structure: every element has a name and a frame, so per-object checks come
+for free".
+
+The user's reply was sharper: *an agent wrote that yaml, so at some point it understood it was drawing a
+coffee mug.* Exactly. The understanding happens **once, when the job is authored**, and the yaml is
+where it gets written down. After that, every build can be re-checked against the same named things,
+cheaply and repeatably, without anyone or anything having to understand the image again. It's the
+same pattern as code and tests: understanding happens while writing, and tests record it so every
+later change is checked against it.
+
+That points to letting the author record a little more of what it knew at that moment:
+
+```yaml
+- id: cup
+  type: vector
+  src: assets/cup.svg
+  ref_box: [312, 368, 100, 100]   # where this object is in the reference
+  importance: high                # how much it matters to the design
+```
+
+`ref_box` removes the weakness of comparing an object's *own* box with the reference (a drifted
+object would be compared with the wrong patch). `importance` lets checks rank the face and the mug above
+a background wedge. Neither needs a vision model at check time.
+
+Three layers of looking, each covering what the others miss:
+
+| layer | driven by | catches |
+|---|---|---|
+| whole page | nothing | balance, composition |
+| objects | the recorded understanding: ids, frames, `ref_box`, `importance` | wrong shapes (face, controller, mug) |
+| grid tiles | coverage | defects between objects, engine bugs, things nobody named |
+
+Per-object outline scores on the poster at this point: the portrait 80%, and every icon 6-70% (cloud 6%,
+robot 26%, server 34%, controller 45%, mug 54%). Area scores were 69-96%, which is why nothing had
+flagged them: right colours in roughly the right places, wrong shapes.
+
+**And the comments pay off too.** (The user's point.) A yaml comment is the author's *why*, and the
+recurring question in every review pass is "deliberate or accidental?":
+
+- `# hairline grid is the design` (+ `thin_ok`) meant the grid's 0.28 mm lines never became a finding.
+- The construction-points header in `portrait.svg` (P = (85, 616) shared by five shapes) tells any later
+  editor which coordinates must move together.
+- `# starts under vrule_right: overlap, don't butt` explains an overlap a future "tidy-up" would undo,
+  bringing the gap back.
+- The tile-scan subagent's only hedge, "the cup handle sits apart, *may be intended*", is exactly a
+  place where intent was never written down. A one-line comment would have settled it.
+
+Rule of thumb: what a **tool** must act on becomes a field (`thin_ok`, `accepted:` + reason, `ref_box`,
+`importance`); what a **reviewer** (agent or person) needs to judge goes in a comment. And reviewers
+should get the yaml, comments included, alongside the images.
+
+### Sixth pass: score every object, redraw the worst
+
+The user pointed at the controller and the mug: "the details are all wrong". No check had caught it,
+because nothing compared *icons* with the reference. The page score uses 70 mm cells that mix several
+objects, the only declared region was the face, and the tile-scan subagent never saw the reference.
+
+**Per-object scores in `verify`.** An element with `importance: high | normal | low` (the recorded
+understanding from the insight above) is compared with the reference in its own box, on area and
+outlines. The page is rendered once and every object is cropped from it. Result before redrawing:
+
+| | robot | server | compass | controller | mug |
+|---|---|---|---|---|---|
+| outlines, pass 5 (by eye) | 16% | 37% | 51% | 34% | 44% |
+| outlines, pass 6 (traced) | 89% | 95% | 87% | 96% | 87% |
+
+(Preview scores, from `docs/images/icons-before-after.png`. The full-build numbers in `verify` are
+within a few points.)
+
+Each icon took one trace, one redraw from the traced corners, and one or two one-second previews. The
+same method that fixed the face, applied to the rest. What the overlays showed was wrong: the robot's
+head was 20 % too narrow; the server was three slabs fused together, not three units each with a
+slanted side panel; the compass had an arc between its legs that the reference doesn't have; the
+controller was a squared-off pill, not a bell with flared grips; the mug was a squat half-disc with a
+detached C for a handle.
+
+**Replacing parts breaks joins.** Seven new slivers appeared when the redrawn icons met the existing
+grid. The reference's pixel coordinates are close to, but not exactly on, the poster's construction lines
+(the row's baseline at 449.86 mm, the black blocks' edges). Each was fixed by snapping the icon to the
+neighbour's coordinate, or by overlapping under it. That's what the sliver check is for: local redraws
+are safe because it checks every join again.
+
+**Another Scribus placement bug, now a check.** One sliver was a 1 mm black line under the whole robot.
+Cause: I had drawn the head 2 px wider than the SVG's viewBox. Scribus places SVG by what is drawn, not
+by the viewBox (the same root cause as the stroked-path bug in pass 5), so the robot was scaled down
+1.4 % and shifted. `W-SVG-OUTSIDE-VIEWBOX` now flags it. Run on the whole poster, it also found that
+`people.svg` overflowed its viewBox by 1.5 px, as had the pass-5 compass (3 px) and controller (1 px),
+which helps explain why they never lined up.
+
+**The redraw also exposed an old fudge.** With the server moved to where the reference has it, the blue
+quarter-disc showed its radius was 26 px too big. It had been hidden under the old server. The reference
+leaves a clear cream gap there.
+
+Left for later (all still warn): the people group 44 %, the wrench and screwdriver around 55 %, the monitor
+69 %, the portrait 84 % (target 85 %), and the cloud 6 % (moved on purpose: centred in its arch).
+
+**Cost:** 34 calls, 41k output, 6.6M processed (main session, no subagent).

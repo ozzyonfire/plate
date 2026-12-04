@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="180" viewBox="424 716 182 180">
+<rect x="424" y="716" width="182" height="180" fill="none"/>
+
+<!-- side panel (slanted top) and front, separated by a deliberate 4 px gap: no hairlines, no stray corner -->
+<path d="M 426 740 L 442 724 L 442 894 L 426 894 Z" fill="#13110d"/>
+<path d="M 446 718 H 598 Q 604 718 604 724 V 888 Q 604 894 598 894 H 446 Z" fill="#13110d"/>
+<rect x="426" y="774" width="178" height="6" fill="#fae0bc"/><rect x="426" y="834" width="178" height="6" fill="#fae0bc"/>
+<rect x="464" y="740" width="36" height="8" rx="2" fill="#fae0bc"/><circle cx="548" cy="744" r="6" fill="#fdac0a"/><circle cx="568" cy="744" r="6" fill="#fdac0a"/><circle cx="588" cy="744" r="6" fill="#fdac0a"/><rect x="464" y="800" width="36" height="8" rx="2" fill="#fae0bc"/><circle cx="548" cy="804" r="6" fill="#fdac0a"/><circle cx="568" cy="804" r="6" fill="#fdac0a"/><circle cx="588" cy="804" r="6" fill="#fdac0a"/><rect x="464" y="860" width="36" height="8" rx="2" fill="#fae0bc"/><circle cx="548" cy="864" r="6" fill="#fdac0a"/><circle cx="568" cy="864" r="6" fill="#fdac0a"/><circle cx="588" cy="864" r="6" fill="#fdac0a"/>
+</svg>

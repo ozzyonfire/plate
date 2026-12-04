@@ -53,6 +53,10 @@ elements:
 - `layer:` Background | Content (default). Full-bleed items go on Background automatically.
 - Intentional overlaps: `allow_overlap: [otherId]` on the element.
 - Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element skips `W-SLIVER`.
+- Per-object fidelity (needs `reference:`): `importance: high | normal | low` on an element makes verify
+  compare it with the reference in its own box (frame + 1.5 mm, or `ref_box: [x, y, w, h]` in trim mm
+  when the object sits somewhere else in the reference). Targets (area / outlines): high 92% / 85%,
+  normal 85% / 70%; low is reported in `out/.plate/objects.json` but never warns.
 - Findings a person looked at and decided are intended, at job level:
   `accepted: [{ code: W-SLIVER, box: [x, y, w, h], reason: "sharp point, as designed" }]` (or `item:`
   instead of `box:`). They become `I-ACCEPTED` with the reason. A reason is required; `E-*` can't be accepted.

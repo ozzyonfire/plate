@@ -204,13 +204,19 @@ def _shift(r, ox, oy):
     return r
 
 
-def region_score(proof_pdf, ref_path, page_mm, box_mm, palette, out, name="region", ppmm=4):
-    """Score one trim-mm box of the build against the same box of the reference."""
+def region_score(proof_pdf, ref_path, page_mm, box_mm, palette, out, name="region", ppmm=4, page_png=None):
+    """Score one trim-mm box of the build against the same box of the reference.
+    `page_png`: an already-rendered trim-only proof at `ppmm` (to score many boxes from one render)."""
     from .cli import render_png
     out = Path(out)
     x, y, w, h = box_mm
-    png = render_png(proof_pdf, out / ".plate" / f"region-{name}.png", int(ppmm * 25.4), zoom=box_mm)
-    a = Image.open(png).convert("RGB")
+    if page_png is not None:
+        full = page_png if isinstance(page_png, Image.Image) else Image.open(page_png).convert("RGB")
+        q = full.width / page_mm[0]
+        a = full.crop((round(x * q), round(y * q), round((x + w) * q), round((y + h) * q)))
+    else:
+        png = render_png(proof_pdf, out / ".plate" / f"region-{name}.png", int(ppmm * 25.4), zoom=box_mm)
+        a = Image.open(png).convert("RGB")
     ref = Image.open(ref_path).convert("RGB")
     k = ref.width / page_mm[0]
     b = ref.crop((round(x * k), round(y * k), round((x + w) * k), round((y + h) * k))).resize(a.size, Image.LANCZOS)

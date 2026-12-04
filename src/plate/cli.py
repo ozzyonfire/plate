@@ -321,6 +321,7 @@ def resolve(yml, root, out):
         if layer not in LAYERS:
             raise SpecError(f"{eid}: layer must be one of {LAYERS}")
         base = {"id": eid, "type": t, "layer": layer, "allow_overlap": list(e.get("allow_overlap", [])),
+                "importance": e.get("importance"), "ref_box": [mm(v) for v in e["ref_box"]] if e.get("ref_box") else None,
                 "thin_ok": bool(e.get("thin_ok")) or t in ("upca", "ean13", "qr") or bool(e.get("finished_art"))
                 or (t == "vector" and str(e.get("src", "")).lower().endswith((".ai", ".pdf", ".eps")))}
         # ^ fine detail that isn't ours to fix: codes, brand logos, placed .ai/.pdf/.eps artwork
@@ -435,6 +436,15 @@ def resolve(yml, root, out):
                 src = svg
             elif src.suffix.lower() != ".svg":
                 raise SpecError(f"{eid}: vector src must be .svg, .ai or .pdf (got {src.suffix})")
+            else:
+                over = svg_overflow(src)
+                if over:
+                    errs.append({"code": "W-SVG-OUTSIDE-VIEWBOX", "severity": "warning", "item": eid,
+                                 "message": f"{src.name}: drawing reaches {over} px outside its viewBox. Scribus places "
+                                            f"SVG by what is drawn, not by the viewBox, so this artwork lands scaled "
+                                            f"and shifted.",
+                                 "hint": "Widen the viewBox (and the element's w) to contain everything drawn, or "
+                                         "trim the drawing."})
             it["file"] = str(src)
             cmap = {k.lower(): color(v, eid) for k, v in (e.get("colors") or {}).items()}
             it["colors"] = {"#000000": "Black", "#ffffff": "White", **cmap}
@@ -1028,6 +1038,7 @@ def cmd_build(job, verify=False):
                                      f"Weakest: {worst}.",
                           "hint": f'Look at {sc["heatmap"]} and zoom into the weakest regions '
                                   "(plate compare <job> --zoom x,y,w,h).", "score": sc})
+            diags += object_diags(R, ref, out)
             from .look import region_score
             for name, reg in ref["regions"].items():
                 rs = region_score(out / ".plate" / "proof.pdf", ref["src"], R["page_mm"], reg["box"],
@@ -1072,6 +1083,80 @@ def load_tree(job):
     if not p.exists():
         sys.exit("plate: run `plate verify` first")
     return json.loads(p.read_text()), out
+
+
+def svg_overflow(path, tol=0.5):
+    """How far (in SVG units) the drawn geometry extends outside the viewBox, or 0.
+    Strokes count: half the stroke width is added around each shape."""
+    try:
+        import svgelements as se
+    except ImportError:
+        return 0
+    doc = se.SVG.parse(str(path), reify=True)
+    vb = doc.viewbox
+    if vb is None:
+        return 0
+    # parsed shapes come back in viewport units (viewBox already applied): compare with 0..width, 0..height
+    vx0, vy0, vx1, vy1 = 0, 0, doc.width, doc.height
+    worst = 0.0
+    for el in doc.elements():
+        if not isinstance(el, se.Shape):
+            continue
+        fill = el.fill is not None and el.fill.value is not None
+        sw = (el.stroke_width or 0) if (el.stroke is not None and el.stroke.value is not None) else 0
+        if not fill and not sw:
+            continue   # invisible frame rects don't count (and are what keeps placement right)
+        bb = el.bbox()
+        if not bb:
+            continue
+        x0, y0, x1, y1 = bb[0] - sw / 2, bb[1] - sw / 2, bb[2] + sw / 2, bb[3] + sw / 2
+        worst = max(worst, vx0 - x0, vy0 - y0, x1 - vx1, y1 - vy1)
+    return round(worst, 1) if worst > tol else 0
+
+
+OBJECT_TARGETS = {"high": (0.92, 0.85), "normal": (0.85, 0.7)}   # (area, outlines) by importance
+
+
+def object_diags(R, ref, out, ppmm=4):
+    """Per-object fidelity: every element whose author recorded `importance` or `ref_box` is compared with
+    the reference in its own box (`ref_box`, else its frame + 1.5 mm), on area and outlines.
+    importance: high | normal (default) | low (reported, never warns)."""
+    from .look import region_score
+    items = [i for i in R["items"] if i.get("importance") or i.get("ref_box")]
+    if not items:
+        return []
+    tree = {t["id"]: t for t in json.loads((out / ".plate" / "tree.json").read_text())["items"]}
+    page = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "objects-page.png", int(ppmm * 25.4), trim_only=True)
+    page = Image.open(page).convert("RGB")
+    diags, rows = [], []
+    for it in items:
+        imp = it.get("importance") or "normal"
+        if it.get("ref_box"):
+            box = it["ref_box"]
+        elif it["id"] in tree:
+            x, y, w, h = tree[it["id"]]["frame"]
+            box = [x - 1.5, y - 1.5, w + 3, h + 3]
+        else:
+            continue
+        W, H = R["page_mm"]
+        box = [max(0, box[0]), max(0, box[1]), min(box[2], W - max(0, box[0])), min(box[3], H - max(0, box[1]))]
+        rs = region_score(None, ref["src"], R["page_mm"], box, ref["palette"], out, f'obj-{it["id"]}', ppmm, page)
+        edges = rs["edges"] or 0
+        rows.append({"id": it["id"], "importance": imp, "area": rs["match"], "outlines": edges, "box_mm": box})
+        if imp == "low":
+            continue
+        amin, emin = OBJECT_TARGETS.get(imp, OBJECT_TARGETS["normal"])
+        ok = rs["match"] >= amin and edges >= emin
+        worst = rs["colors"][0] if rs["colors"] else {}
+        hint = (f'Open {rs["overlay"]} (magenta = the reference\'s edges). Redraw with plate trace + plate preview.'
+                + (f' Worst colour: {worst["color"]} overlaps {worst["iou"]:.0%}.' if worst and not ok else ""))
+        diags.append({"code": "I-REFERENCE-OBJECT" if ok else "W-REFERENCE-OBJECT-LOW",
+                      "severity": "info" if ok else "warning", "item": it["id"], "box_mm": box,
+                      "message": f'"{it["id"]}" ({imp}): area {rs["match"]:.0%} (target {amin:.0%}), '
+                                 f'outlines {edges:.0%} (target {emin:.0%}).', "hint": hint})
+    rows.sort(key=lambda r: r["outlines"])
+    (out / ".plate" / "objects.json").write_text(json.dumps(rows, indent=1))
+    return diags
 
 
 def sliver_diags(R, out, dpi=254):

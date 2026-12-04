@@ -35,6 +35,9 @@
 | W-REFERENCE-REGION-LOW | a `reference.regions` area is below its area (`min`) or outline (`min_edges`) target; names the worst colour, where it's extra/missing (trim mm) | open `out/overlay-<region>.png` (magenta = the reference's edges); iterate the asset with `plate preview` |
 | I-REFERENCE-REGION | region meets both targets | |
 | I-REFERENCE-MATCH | both reference targets met |
+| W-SVG-OUTSIDE-VIEWBOX | an SVG draws outside its viewBox; Scribus places SVG by what is drawn, so the art lands scaled and shifted | widen the viewBox (and `w`) or trim the drawing |
+| W-REFERENCE-OBJECT-LOW | an object with `importance`/`ref_box` misses its reference targets (area, outlines) | open the overlay it names; redraw from `plate trace` corners, iterate with `plate preview` |
+| I-REFERENCE-OBJECT | that object meets both targets | nothing |
 | I-ACCEPTED | a warning the job's `accepted:` list covers, with its reason | nothing; re-read the reason if the design changed | look at the proof anyway: the score can't judge likeness or taste |
 | I-IMAGE-CROPPED / I-RGB-IMAGE | information | — |
 

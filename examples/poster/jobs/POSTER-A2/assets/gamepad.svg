@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="226" height="122" viewBox="418 1006 226 122">
-<rect x="418" y="1006" width="226" height="122" fill="none"/>
-
-<path d="M 452 1008 H 608 Q 642 1008 642 1050 L 642 1100 Q 642 1126 616 1126 Q 600 1126 586 1100 H 476 Q 462 1126 446 1126 Q 420 1126 420 1100 L 420 1050 Q 420 1008 452 1008 Z" fill="#13110d" stroke="#fae0bc" stroke-width="6"/>
-<rect x="468" y="1052" width="30" height="10" fill="#fae0bc"/><rect x="478" y="1042" width="10" height="30" fill="#fae0bc"/>
-<circle cx="572" cy="1042" r="7" fill="#fdac0a"/><circle cx="558" cy="1057" r="7" fill="#fdac0a"/><circle cx="586" cy="1057" r="7" fill="#fae0bc"/><circle cx="572" cy="1072" r="7" fill="#fae0bc"/>
-<path d="M 486 1100 Q 530 1078 576 1100 Z" fill="#fdac0a"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="236" height="132" viewBox="412 1000 236 132">
+<!-- Controller, v2. Reference pixels, measured with `plate trace` (box 405,995,250,140).
+     Bell-shaped body: shoulders slope out to grips that flare down to the row baseline (y 1130 = 449.86 mm, robot_bg bottom); the arch
+     between the grips is tall (top at y 1085). Cream outline only on the right and top, where the body meets the black block (on the left it sits on yellow).
+     D-pad 461-507 x 1029-1076, arms 15 wide; four buttons r 7.5 in a diamond around (577.5, 1053.5). -->
+<rect x="412" y="1000" width="236" height="132" fill="none"/>
+<path d="M 485 1006 L 580 1005 Q 601 1007 613 1021 L 629 1054 L 642 1100 Q 643 1123 636 1130 L 600 1130 L 600 1015 L 579 1013 L 492 1012 L 485 1011 Z" fill="#fae0bc"/>
+<path d="M 435 1130 Q 419 1126 419 1101 L 426 1074 L 438 1047 Q 449 1026 462 1018 Q 475 1011 492 1011 L 579 1011
+         Q 599 1014 612 1033 L 623 1059 L 635 1105 Q 637 1130 618 1130 L 598 1130 L 569 1095 Q 558 1086 541 1085
+         L 504 1086 Q 492 1088 485 1095 L 454 1130 Z" fill="#13110d"/>
+<path d="M 476 1029 H 491 V 1045 H 507 V 1061 H 491 V 1076 H 476 V 1061 H 461 V 1045 H 476 Z" fill="#fae0bc"/>
+<circle cx="577.5" cy="1036.5" r="7.5" fill="#fdac0a"/><circle cx="560" cy="1053.5" r="7.5" fill="#fdac0a"/>
+<circle cx="595" cy="1053.5" r="7.5" fill="#fae0bc"/><circle cx="577.5" cy="1071" r="7.5" fill="#fae0bc"/>
 </svg>

@@ -101,3 +101,21 @@ def test_accepted_findings_need_a_reason_and_stay_visible():
         _accepted_spec({"accepted": [{"code": "W-SLIVER", "box": [0, 0, 1, 1]}]})          # no reason
     with pytest.raises(SpecError):
         _accepted_spec({"accepted": [{"code": "E-SAFE-ZONE", "reason": "nah"}]})           # errors can't be
+
+
+def test_svg_overflow(tmp_path):
+    from plate.cli import svg_overflow
+    ok = tmp_path / "ok.svg"
+    ok.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="10 10 100 50">'
+                  '<rect x="10" y="10" width="100" height="50" fill="none"/>'
+                  '<rect x="20" y="20" width="80" height="30" fill="#000"/></svg>')
+    assert svg_overflow(ok) == 0
+    wide = tmp_path / "wide.svg"   # drawn 3 units past the right edge, as the robot was
+    wide.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="10 10 100 50">'
+                    '<rect x="10" y="10" width="100" height="50" fill="none"/>'
+                    '<rect x="20" y="20" width="93" height="30" fill="#000"/></svg>')
+    assert svg_overflow(wide) == 3.0
+    stroked = tmp_path / "stroked.svg"   # stroke reaches 2 units below the bottom
+    stroked.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50">'
+                       '<rect x="10" y="10" width="50" height="38" fill="#000" stroke="#fff" stroke-width="8"/></svg>')
+    assert svg_overflow(stroked) == 2.0
