@@ -116,3 +116,52 @@ and the fix was a reviewable diff.
 - 7 composition tests run without Scribus (pytest); the barcode/QR fixture still builds and scans.
 - Scrubbed the repo of client data before going public. The old test fixture had the client's real
   UPC and URL in it, which was easy to miss.
+
+## Stress test: a Bauhaus poster from an AI-generated image
+
+The challenge: here's a poster image (AI-generated, 1055 × 1491 px), now make a print PDF of it.
+Dense Bauhaus layout: half discs, quarter circles, arches, a geometric portrait, eleven icons, five
+lines of display type.
+
+**Rule one held:** the image is reference only. It was never placed in the PDF. Everything was rebuilt
+as vector: live text, plate shapes, hand-drawn SVG icons in the palette. `plate compare` puts the build
+next to the reference for checking.
+
+**What it exposed in the engine:** plate could only draw rectangles, ellipses, lines and text. A Bauhaus
+poster is mostly arcs and wedges. So plate got a new element, `type: path`: SVG path data in page
+millimetres with a swatch fill and/or stroke. Internally each path becomes a tiny SVG whose bounds match
+the shape, imported 1:1 with colours mapped to CMYK swatches, so preflight still measures each shape's
+own ink. Optional `x`/`y`/`scale` let you keep path data in any unit. Here the paths stay in the
+reference's pixel coordinates with `scale: 0.398104` (mm per px), so the yaml numbers match what you
+measure on the image.
+
+A bug from that conversion is worth telling: my first attempt converted pixels to mm by multiplying every
+number in the path data, which also multiplied the SVG arc *flags* (`1` → `0.4`). plate rejected the
+path with E-SPEC. `scale:` was the right fix anyway.
+
+**The loop, honestly:**
+
+1. *Measure.* Gridded the reference, sampled the palette, `plate match`ed it. The red is out of CMYK
+   gamut (best ΔE 6.9), so it got a recorded `tolerance`, the same physical limit as a brand magenta.
+   A2 was the obvious size: the image is exactly √2, the A-series ratio.
+2. *First build:* the composition was right immediately, but preflight caught 6 safe-zone and 6
+   collision problems. The title ran off the page ("OZZYONFI…") and three lines wrapped. I had guessed
+   type sizes by eye.
+3. *Stop guessing:* computed each font size from the font's own advance widths so every line matches
+   its measured width on the reference (fontTools on the system Futura/Avenir Next): title 142pt,
+   tag 57pt, lede 63pt, motto 54pt, band 71pt. The title needed 160pt with −80 tracking to match both
+   width *and* cap height (the reference's letterforms are narrower than Futura Bold).
+4. *A bug no check could catch:* to let the portrait bleed off the left edge without tripping
+   E-SAFE-ZONE, I moved it to the Background layer, and it disappeared **behind the red disc**.
+   Layer order outranks element order. Preflight was green and the proof was wrong. Lesson for the
+   skill: anything that should stack with bleeding art goes on the same layer, in order. And always
+   look at the proof.
+5. *Compare:* side by side with the reference, then two visual fixes no rule would flag (rounder back of
+   the head, a cream outline separating the gamepad from the black block behind it).
+
+Result: a press-ready A2 PDF/X-4 with 0 errors and 0 warnings, editable as 55 lines of yaml + 11 small SVGs.
+Five builds from start to green.
+
+What I'd add next because of this: a `plate measure`-style tool that samples the *reference* (colours,
+text widths → font sizes) so step 1 and 3 aren't ad-hoc scripts; and a warning when a Background item
+is painted over Content-intended art, since "it vanished" is a real failure that preflight can't see yet.

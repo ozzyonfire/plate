@@ -332,6 +332,9 @@ def resolve(yml, root, out):
                           "x": min(xs), "y": min(ys), "w": max(xs) - min(xs), "h": max(ys) - min(ys)})
             continue
 
+        if t == "path":
+            items.append(path_item(e, eid, base, color, stroke, out))
+            continue
         if t in ("upca", "ean13", "qr"):
             if t == "qr":
                 svg, w, h, n, mod = codes.qr_svg(str(e["data"]), mm(e.get("size", 15)), e.get("ecc", "M"),
@@ -467,6 +470,51 @@ def resolve(yml, root, out):
         "images": images_meta,
     }
     return resolved, errs
+
+
+PATH_FILL, PATH_STROKE = "#204060", "#604020"   # placeholder colours, remapped to swatches on import
+
+
+def path_item(e, eid, base, color, stroke, out):
+    """Arbitrary shape from SVG path data in page millimetres (trim origin).
+
+    Optional `x`/`y` translate and `scale` (uniform, around the path's own origin) make a path reusable.
+    Arcs are converted to cubic Béziers before import. The frame is the path's bounding box, so
+    preflight measures this shape's own ink.
+    """
+    from svgelements import Matrix, Path as SPath
+    try:
+        p = SPath(str(e["d"]))
+    except Exception as ex:  # noqa: BLE001
+        raise SpecError(f"{eid}: cannot parse path d: {ex}")
+    s = float(e.get("scale", 1))
+    p *= Matrix(f"translate({mm(e.get('x', 0))},{mm(e.get('y', 0))}) scale({s})")
+    p = p.reify()
+    p.approximate_arcs_with_cubics()
+    bb = p.bbox()
+    if bb is None:
+        raise SpecError(f"{eid}: path is empty")
+    fill = color(e.get("fill"), eid)
+    st = stroke(e, eid)
+    sw = st["width_pt"] * PT if st else 0.0
+    pad = sw * 2 + 0.01
+    x0, y0, x1, y1 = bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad
+    w, h = x1 - x0, y1 - y0
+    attrs = [f'fill="{PATH_FILL if fill and fill != "None" else "none"}"',
+             f'fill-rule="{e.get("fill_rule", "nonzero")}"']
+    cmap = {}
+    if fill and fill != "None":
+        cmap[PATH_FILL] = fill
+    if st and st["color"] not in (None, "None"):
+        attrs += [f'stroke="{PATH_STROKE}"', f'stroke-width="{sw:.4f}"',
+                  f'stroke-linecap="{st["cap"]}"', f'stroke-linejoin="{st["join"]}"']
+        cmap[PATH_STROKE] = st["color"]
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.4f}mm" height="{h:.4f}mm" '
+           f'viewBox="{x0:.4f} {y0:.4f} {w:.4f} {h:.4f}">\n<path d="{p.d()}" {" ".join(attrs)}/>\n</svg>\n')
+    f = out / ".plate" / f"path_{eid}.svg"
+    f.write_text(svg)
+    return {**base, "type": "vector", "file": str(f), "native": True, "x": x0, "y": y0, "w": w, "h": h,
+            "colors": {"#000000": "Black", "#ffffff": "White", **cmap}}
 
 
 def prep_image(e, root, out, w, h, eid):

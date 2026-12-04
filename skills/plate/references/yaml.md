@@ -32,6 +32,9 @@ elements:
   - { id: qr, type: qr, data: "https://…", size: 15, ecc: M, x: 80, y: 98 }   # backing: false = no white square
   - { id: r1, type: rect, x: 0, y: 0, w: 10, h: 10, fill: Forest, radius: 2, stroke: { color: Black, width: 0.5 } }
   - { id: e1, type: ellipse, cx: 50, cy: 50, size: 20, fill: White }
+  - { id: p1, type: path, d: "M 10 40 A 20 20 0 0 1 50 40 Z", fill: Forest }        # any shape: SVG path data in page mm
+  - { id: p2, type: path, d: "M 0 0 L 4 0 L 2 4 Z", x: 20, y: 5, scale: 2, fill: Forest,   # translate + scale, e.g. paths
+      stroke: { color: Black, width: 1, cap: round, join: round }, fill_rule: evenodd }   # measured in another unit
   - { id: l1, type: line, points: [x1, y1, x2, y2], stroke: { color: Black, width: 0.5 } }
   - { id: c1, type: check, x: 10, y: 50, w: 4, h: 3.4, stroke: { color: Primary, width: 2 } }
   - { id: bg, type: rect, bleed: true, fill: Paper }        # full-bleed background (Background layer)
