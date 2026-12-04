@@ -71,6 +71,11 @@ plate verify jobs/MY-LABEL && open jobs/MY-LABEL/out/proof.png
 
 Or build the demo: `plate verify examples/workspace/jobs/FERN-TIN-127`.
 
+A second example, [examples/poster](examples/poster), rebuilds an A2 poster from an AI-generated image
+and uses a reference score to decide when it's close enough:
+
+![Poster build (left) vs its AI-generated reference (right)](docs/images/poster-a2-vs-reference.png)
+
 ## Commands
 
 | | |

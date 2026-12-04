@@ -1,0 +1,3 @@
+.DS_Store
+# build outputs are regenerated from job.yaml on every run
+**/out/

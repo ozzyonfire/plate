@@ -1,0 +1,2 @@
+- v1 (2026-12-04): first full rebuild from the reference
+- v2 (2026-12-04): second pass: portrait, people, arch; reference score 92/75

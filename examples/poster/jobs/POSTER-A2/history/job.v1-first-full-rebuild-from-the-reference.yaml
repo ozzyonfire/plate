@@ -1,0 +1,72 @@
+# POSTER-A2: "ozzyonfire" Bauhaus maker poster, A2 portrait (420 × 594 mm).
+# Rebuilt as vector from an AI-generated reference image (reference only: `plate compare`, never placed).
+# Paths keep the reference's pixel coordinates (scale: 0.398104 = mm per px).
+# Other coordinates were measured on the 1055 × 1491 px reference and converted at 1 px = 0.3981 mm.
+# Illustrations are hand-drawn SVGs in assets/ using only the brand palette.
+
+job: POSTER-A2
+title: ozzyonfire poster (A2)
+brand: ozzyonfire
+trim: { shape: rect, width: 420, height: 594 }
+bleed: 3
+safe: 3
+
+# hex colours used inside the SVG illustrations -> brand swatches
+palette: &palette { "#ca1b0b": Red, "#fdac0a": Yellow, "#2b4f6c": Blue, "#13110d": Ink, "#fae0bc": Cream }
+
+elements:
+  # ---------- ground
+  - { id: bg, type: rect, bleed: true, fill: Cream }
+  # ---------- header: red L with a rounded inner corner, title, rules
+  - { id: red_l, type: path, d: "M -12 -12 H 232 V 62 H 112 A 50 50 0 0 0 62 112 V 300 H -12 Z", scale: 0.398104, fill: Red, layer: Background }
+  - { id: vrule1, type: rect, x: 394.32, y: -4.78, w: 1.99, h: 136.15, fill: Ink, layer: Background }
+  - { id: vrule2, type: rect, x: 401.49, y: -4.78, w: 1.99, h: 136.15, fill: Ink, layer: Background }
+  - { id: vrule3, type: rect, x: 408.65, y: -4.78, w: 1.99, h: 136.15, fill: Ink, layer: Background }
+  - { id: title, type: text, style: display, text: "OZZYONFIRE", x: 31.85, y: 26.27, w: 382.18 }
+  - { id: rule_top, type: rect, x: 161.23, y: 105.5, w: 227.72, h: 2.39, fill: Red }
+  - { id: tag_bar, type: rect, x: 161.23, y: 132.17, w: 246.03, h: 39.81, fill: Red }
+  - { id: tag, type: text, style: bar, text: "maker / developer / dad", x: 170.39, y: 139.34, w: 243.64, allow_overlap: [tag_bar] }
+  - { id: lede, type: text, style: lede, text: "building worlds from\ntools and logic", x: 167.2, y: 190.29, w: 250.81 }
+  # ---------- portrait block
+  - { id: yellow_edge, type: rect, x: -4.78, y: 112.27, w: 29.46, h: 151.28, fill: Yellow, layer: Background }
+  - { id: red_disc, type: ellipse, cx: 84.4, cy: 167.2, size: 156.06, fill: Red, layer: Background }
+  - { id: blue_quarter, type: path, d: "M 248 935 V 714 A 186 221 0 0 1 434 935 Z", scale: 0.398104, fill: Blue, layer: Background }
+  - { id: portrait, type: vector, src: assets/portrait.svg, x: -4.78, y: 106.69, w: 147.3, colors: *palette, layer: Background }
+  # ---------- tech row
+  - { id: server, type: vector, src: assets/server.svg, x: 168.8, y: 285.04, w: 72.45, colors: *palette }
+  - { id: monitor, type: vector, src: assets/monitor.svg, x: 246.82, y: 288.63, w: 74.05, colors: *palette }
+  - { id: blue_strip, type: rect, x: 394.12, y: 260.76, w: 30.65, h: 69.67, fill: Blue, layer: Background }
+  - { id: red_strip, type: rect, x: 396.11, y: 326.45, w: 28.66, h: 32.64, fill: Red, layer: Background }
+  - { id: arch, type: path, d: "M 812 915 V 800 A 95 95 0 0 1 1002 800 V 915 Z", scale: 0.398104, fill: Blue }
+  - { id: cloud, type: vector, src: assets/cloud.svg, x: 337.59, y: 293.8, w: 50.96, colors: *palette }
+  # ---------- play row
+  - { id: red_block, type: rect, x: 163.22, y: 357.5, w: 159.24, h: 33.84, fill: Red }
+  - { id: yellow_half, type: path, d: "M 375 1130 A 215 215 0 0 1 805 1130 Z", scale: 0.398104, fill: Yellow }
+  - { id: robot_bg, type: rect, x: 237.27, y: 372.23, w: 84.4, h: 75.64, fill: Ink }
+  - { id: red_post, type: rect, x: 320.47, y: 370.24, w: 18.31, h: 99.53, fill: Red }
+  - { id: cup_bg, type: rect, x: 338.79, y: 370.24, w: 55.73, h: 77.63, fill: Ink }
+  - { id: wire, type: path, d: "M 935 816 V 846 H 893 V 935 H 588", scale: 0.398104, stroke: { color: Cream, width: 4.5, join: round } }
+  - { id: node1, type: ellipse, cx: 355.51, cy: 348.74, size: 9.55, fill: Cream }
+  - { id: node2, type: ellipse, cx: 234.09, cy: 371.03, size: 11.94, fill: Cream }
+  - { id: cord, type: rect, x: 233.09, y: 376.21, w: 1.99, h: 25.08, fill: Cream }
+  - { id: gamepad, type: vector, src: assets/gamepad.svg, x: 166.41, y: 400.49, w: 89.97, colors: *palette }
+  - { id: robot, type: vector, src: assets/robot.svg, x: 264.34, y: 381.38, w: 54.94, colors: *palette }
+  - { id: cup, type: vector, src: assets/cup.svg, x: 342.37, y: 378.2, w: 73.25, colors: *palette }
+  - { id: vrule_right, type: rect, x: 393.13, y: 260.76, w: 1.99, h: 276.68, fill: Ink }
+  # ---------- tools row
+  - { id: grid_panel, type: rect, x: 3.98, y: 372.23, w: 93.95, h: 78.03, fill: Blue }
+  - { id: grid_lines, type: path, d: "M 43 935 V 1131 M 76 935 V 1131 M 109 935 V 1131 M 142 935 V 1131 M 175 935 V 1131 M 208 935 V 1131 M 241 935 V 1131 M 10 968 H 246 M 10 1001 H 246 M 10 1034 H 246 M 10 1067 H 246 M 10 1100 H 246", scale: 0.398104, stroke: { color: Cream, width: 0.8 } }
+  - { id: compass, type: vector, src: assets/compass.svg, x: 39.81, y: 372.23, w: 55.73, colors: *palette }
+  - { id: screwdriver, type: vector, src: assets/screwdriver.svg, x: 102.71, y: 373.42, w: 17.52, colors: *palette }
+  - { id: wrench, type: vector, src: assets/wrench.svg, x: 120.23, y: 374.22, w: 34.24, colors: *palette }
+  # ---------- people + mottos
+  - { id: yellow_corner, type: path, d: "M 855 1120 A 200 200 0 0 0 1055 1320 H 1067 V 1120 Z", scale: 0.398104, fill: Yellow, layer: Background }
+  - { id: black_arch, type: path, d: "M 20 1350 A 185 185 0 0 1 205 1165 V 1207 A 143 143 0 0 0 62 1350 Z", scale: 0.398104, fill: Ink }
+  - { id: red_arch, type: path, d: "M 84 1350 A 128 128 0 0 1 340 1350 Z", scale: 0.398104, fill: Red }
+  - { id: people, type: vector, src: assets/people.svg, x: 33.44, y: 481.71, w: 101.91, colors: *palette }
+  - { id: rule_mid, type: rect, x: 121.42, y: 468.17, w: 201.04, h: 1.99, fill: Red }
+  - { id: motto, type: text, style: motto, text: "craft • code • curiosity", x: 142.52, y: 482.5, w: 254.79 }
+  - { id: rule_low, type: rect, x: 142.52, y: 523.91, w: 253.59, h: 1.99, fill: Red }
+  - { id: foot_block, type: rect, x: 7.96, y: 541.42, w: 24.68, h: 39.81, fill: Ink }
+  - { id: band, type: rect, x: 36.63, y: 539.43, w: 375.41, h: 42.6, fill: Blue }
+  - { id: band_text, type: text, style: band, text: "systems • play • invention", x: 65.69, y: 544.61, w: 338.39, allow_overlap: [band] }

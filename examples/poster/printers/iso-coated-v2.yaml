@@ -1,0 +1,11 @@
+# Generic sheet-fed offset on coated stock (Europe/ISO 12647-2). Replace with your printer's spec.
+name: ISO Coated v2 (300% TAC)
+notes: Confirm profile, TAC, minimum dot and bleed with the printer before press.
+bleed: 3
+safe: 3
+output:
+  profile: ISO Coated v2 300% (basICColor)
+  tac: 300
+  crop_marks: true
+  min_text_pt: 6
+  min_clearance: 0.5

@@ -1,0 +1,16 @@
+# ozzyonfire: personal Bauhaus palette, sampled from the reference poster (sRGB) and matched with `plate match`.
+name: ozzyonfire
+author: ozzyonfire
+swatches:
+  Red:    { cmyk: [0, 95, 100, 4],   ref: "#CA1B0B", tolerance: 7 }   # brighter than CMYK can print
+  Yellow: { cmyk: [0, 38, 100, 0],   ref: "#FDAC0A" }
+  Blue:   { cmyk: [89, 60, 31, 34],  ref: "#2B4F6C" }
+  Cream:  { cmyk: [2, 14, 31, 0],    ref: "#FAE0BC" }
+  Ink:    { cmyk: [50, 40, 40, 100] }                                # rich black for big areas (TAC 230)
+swatch_aliases: { Primary: Red, Accent1: Yellow, Accent2: Blue, Paper: Cream, Muted: Ink }
+styles:
+  display:  { font: Futura Bold, size: 160, leading: 160, tracking: -80, color: Ink }   # sized to the reference: 895 px wide, ~110 px caps
+  bar:      { font: Avenir Next Bold, size: 56, leading: 60, color: Cream }
+  lede:     { font: Avenir Next Bold, size: 63, leading: 73, color: Ink }
+  motto:    { font: Avenir Next Bold, size: 54, leading: 58, color: Ink }
+  band:     { font: Avenir Next Bold, size: 71, leading: 74, color: Cream }

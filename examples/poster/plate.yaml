@@ -1,0 +1,4 @@
+# plate workspace. Jobs below this folder can use brand:, printer: and template: by name.
+defaults:
+  printer: iso-coated-v2
+# dirs: { brands: brands, printers: printers, templates: templates, jobs: jobs }
