@@ -201,6 +201,7 @@ def compose(job: dict, job_dir: Path) -> tuple[dict, list[str], dict]:
     for e in elements:
         if e.get("logo") is not None:
             name = e.pop("logo")
+            e["finished_art"] = True        # brand logo: not ours to redraw, so not sliver-checked
             if name not in brand_logos:
                 raise CompositionError(f"{e.get('id')}: brand has no logo '{name}' (have: {sorted(brand_logos)})")
             for k, v in brand_logos[name].items():

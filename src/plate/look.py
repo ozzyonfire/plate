@@ -329,3 +329,100 @@ def preview(svg_path, out_dir, ref_path=None, palette=None, px_per_unit=2.0, edg
         if "offset_mm" in c:
             c["offset"] = c.pop("offset_mm")
     return res
+
+
+# ------------------------------------------------------------------ slivers (gaps, seams, double edges)
+
+def find_slivers(arr, ox, oy, dpi, page_mm, swatches, exclude_mm=(), min_feature_mm=0.6, min_length_mm=3.0):
+    """Thin visible slivers in the flattened artwork: background peeking through a gap between two
+    shapes, a hairline seam where shapes were meant to meet, or a double edge where two shapes nearly
+    share a line. On flat-colour art these read as mistakes, and on press misregistration widens them.
+
+    `arr` is the un-anti-aliased CMYK raster (every pixel is exactly a swatch), so colours are labels.
+    A sliver is part of a colour region that disappears under a morphological opening of
+    `min_feature_mm` and is at least `min_length_mm` long. `exclude_mm` boxes (text, items marked
+    `thin_ok`) are ignored."""
+    import cv2
+    ppm = dpi / 25.4
+    x0, y0 = int(round(ox)), int(round(oy))
+    W, H = int(page_mm[0] * ppm), int(page_mm[1] * ppm)
+    a = np.ascontiguousarray(arr[y0:y0 + H, x0:x0 + W])
+    packed = a.view(np.uint32)[..., 0]
+    uniq, lbl = np.unique(packed, return_inverse=True)
+    lbl = lbl.reshape(packed.shape).astype(np.int32)
+    cm = uniq.view(np.uint8).reshape(-1, 4).astype(float) / 2.55
+
+    inks = [s for s in swatches if not s.get("spot")]
+
+    def name(c):   # the raster is colour-managed, so values drift a little from the swatch: nearest wins
+        if c.sum() < 1:
+            return "paper"
+        return min(inks, key=lambda s: sum((p - q) ** 2 for p, q in zip(c, s["cmyk"])))["name"]
+
+    names = [name(c) for c in cm]
+    excl = np.zeros(lbl.shape, bool)
+    for x, y, w, h in exclude_mm:
+        excl[max(0, int(y * ppm)):max(0, int((y + h) * ppm)), max(0, int(x * ppm)):max(0, int((x + w) * ppm))] = True
+    k = max(3, int(round(min_feature_mm * ppm)) | 1)
+    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+    found = []
+    for i in range(len(uniq)):
+        m = (lbl == i).astype(np.uint8)
+        if m.sum() < 10:
+            continue
+        thin = m & ~cv2.morphologyEx(m, cv2.MORPH_OPEN, kernel).astype(bool) & ~excl
+        n, cc, stats, _ = cv2.connectedComponentsWithStats(thin.astype(np.uint8), connectivity=8)
+        for j in range(1, n):
+            x, y, w, h, area = stats[j]
+            length = max(w, h) / ppm
+            if length < min_length_mm:
+                continue
+            width = area / max(w, h) / ppm
+            # what's on either side: the most common other colours around it
+            pad = 3
+            ys, ye, xs, xe = max(0, y - pad), y + h + pad, max(0, x - pad), x + w + pad
+            ring = cv2.dilate((cc[ys:ye, xs:xe] == j).astype(np.uint8), np.ones((5, 5), np.uint8)).astype(bool)
+            around = lbl[ys:ye, xs:xe][ring & (lbl[ys:ye, xs:xe] != i)]
+            sides = [names[v] for v, _ in sorted(zip(*np.unique(around, return_counts=True)),
+                                                    key=lambda t: -t[1])[:2]] if around.size else []
+            found.append({"color": names[i], "between": sides, "length_mm": round(float(length), 1),
+                          "width_mm": round(float(width), 2),
+                          "box_mm": [round(float(v) / ppm, 1) for v in (x, y, w, h)]})
+    found.sort(key=lambda s: -s["length_mm"])
+    return found
+
+
+# ------------------------------------------------------------------ look: overview + automatic zooms
+
+def look_sheet(proof_png, page_mm, spots, out_png, overview_h=900, tile=360, zoom_mm=40):
+    """One image at two levels: the whole page (with numbered boxes) and a zoomed tile per spot.
+    `spots` = [{"label": str, "box_mm": [x,y,w,h]}]. Zoom tiles are at least `zoom_mm` wide."""
+    im = Image.open(proof_png).convert("RGB")
+    ppm = im.width / page_mm[0]
+    s = overview_h / im.height
+    ov = im.resize((round(im.width * s), overview_h), Image.LANCZOS)
+    d = ImageDraw.Draw(ov)
+    tiles = []
+    for n, sp in enumerate(spots, 1):
+        x, y, w, h = sp["box_mm"]
+        cx, cy, side = x + w / 2, y + h / 2, max(zoom_mm, w * 1.4, h * 1.4)
+        bx, by = max(0, cx - side / 2), max(0, cy - side / 2)
+        d.rectangle([bx * ppm * s, by * ppm * s, (bx + side) * ppm * s, (by + side) * ppm * s], outline=(236, 0, 140), width=2)
+        d.text((bx * ppm * s + 3, by * ppm * s + 2), str(n), fill=(236, 0, 140))
+        t = im.crop((round(bx * ppm), round(by * ppm), round((bx + side) * ppm), round((by + side) * ppm)))
+        t = t.resize((tile, tile), Image.LANCZOS)
+        td = ImageDraw.Draw(t)
+        k = tile / (side * ppm)
+        td.rectangle([(x - bx) * ppm * k, (y - by) * ppm * k, (x - bx + w) * ppm * k, (y - by + h) * ppm * k],
+                     outline=(236, 0, 140), width=2)
+        td.rectangle([0, 0, tile, 16], fill=(255, 255, 255))
+        td.text((4, 2), f"{n}. {sp['label']}"[:60], fill=(0, 0, 0))
+        tiles.append(t)
+    cols = max(1, min(3, len(tiles)))
+    rows = (len(tiles) + cols - 1) // cols
+    sheet = Image.new("RGB", (ov.width + 10 + cols * (tile + 6), max(overview_h, rows * (tile + 6))), "white")
+    sheet.paste(ov, (0, 0))
+    for n, t in enumerate(tiles):
+        sheet.paste(t, (ov.width + 10 + (n % cols) * (tile + 6), (n // cols) * (tile + 6)))
+    sheet.save(out_png)
+    return out_png

@@ -324,3 +324,45 @@ problem, the overlay to understand it.
 output). Building trace/preview/regions, finding the Lab bug and redrawing the portrait took 43 calls,
 51k output tokens and 7.0M processed (98% cache reads), over 12 minutes. About the same as each earlier
 pass, but this one fixed the face and left three reusable tools behind.
+
+### Fourth pass: clean joins, and looking at two levels
+
+The user: "definitely an improvement. I still see some gaps… bauhaus has distinct clean lines and
+shapes… your version has gaps where the lines are continuous during transitions to other shapes and
+colours. Maybe we need to do previews at different levels."
+
+They were right, and the full-page proof couldn't show it. Zoomed in, the portrait had red slivers along
+the neck diagonals, a cream hairline between the yellow and the blue, and a thin double edge down the
+nose. **Cause:** each shape was traced on its own, so where the reference has *one* line (the diagonal
+through hair, jaw and lapel; the nose profile) the build had two or three nearly matching edges, and
+the red disc behind showed through the gaps. On flat-colour art a 0.4 mm near miss reads as a mistake.
+On press it gets worse, because the four printing plates never line up perfectly.
+
+**What changed in plate:**
+
+- **`W-SLIVER` in every `verify`.** The artwork is rasterised to exact CMYK with no anti-aliasing, so
+  every pixel *is* a swatch. Any colour region that vanishes under a 0.6 mm morphological opening and
+  is ≥ 3 mm long is a sliver. The warning names the colour, what's on either side and where. It found
+  13 on the poster, including ones nobody had noticed (a 0.6 mm blue edge where an arch stopped short
+  of a black rule, a gamepad floating 0.6 mm above its baseline).
+- **`plate look`**, the two-level view the user suggested: the whole page next to automatic zoom tiles
+  on every warning and reference region (plus any `--zoom`). It's one image, so one read sees both the
+  composition and the millimetre defects.
+- **The fix is construction, not nudging**, now in the skill: shapes that meet share *exact*
+  coordinates (named in a comment: shoulder point P, nose line…), and the shape behind extends under the
+  one in front ("overlap, don't butt", which is also basic trapping). One rewrite with eight named
+  construction points cleared all 13 slivers without changing the face score.
+
+**False-alarm test.** Run on the demo label and the real TOO lid, the new check flagged 7 and 18
+"slivers", every one inside a QR code or a logo. QR modules are *meant* to be ~0.7 mm, and logos are
+finished artwork that isn't ours to redraw. Codes, brand logos and placed .ai/.pdf/.eps files are now
+excluded (plus `thin_ok: true` for intentional hairlines like the poster's blueprint grid). Both labels
+went back to exactly their previous results. Without real jobs to run against, this check would have
+shipped noisy.
+
+**Not built yet:** edges that should line up *across a gap* (two shapes on the same invisible line)
+can't be caught by a sliver check. That needs vector geometry: collect every straight edge and flag
+pairs that are nearly, but not exactly, collinear. That's the natural next "construction" check, maybe
+with named points in the yaml itself (`points: { P: [85, 616] }`, `d: "M $P L …"`).
+
+**Tokens:** 20 calls, 33k output, 4.5M processed (98% cache reads), 8 minutes.

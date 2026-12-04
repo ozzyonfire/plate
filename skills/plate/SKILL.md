@@ -24,8 +24,10 @@ around a missing engine.
 2. `plate verify <job-dir>`. It builds and preflights, prints JSON and exits 1 on any `E-*` error.
 3. Fix every `E-*`. Each diagnostic names the `item` and usually has a `hint`.
    See [references/diagnostics.md](references/diagnostics.md).
-4. **Look at `out/proof.png`** (open/read the image). For detail: `plate render <job> --zoom x,y,w,h`.
-   Checks can't see balance, crowding, awkward line breaks or text on busy images. You can.
+4. **Look at two levels.** `plate look <job>` writes `out/look.png`: the whole page (balance,
+   crowding, rhythm) next to zoomed tiles of every warning and reference region (edges, joins,
+   slivers). Add your own zooms with `--zoom "x,y,w,h;..."`. A full-page image hides millimetre defects
+   and a zoom hides composition, so read both. Checks can't judge balance or awkward line breaks. You can.
 5. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
 6. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
 
@@ -44,11 +46,26 @@ You are far more accurate with numbers than with judging pictures. When matching
    per colour, where shapes are extra or missing. Rebuild the job only when the asset is right.
 4. `plate compare <job> --zoom x,y,w,h` scores one area of the real build the same way.
 
+## Clean joins (flat-colour art)
+
+Where shapes meet, a gap shows the background through it, and printing plates never line up perfectly,
+so near misses become visible lines on press. `verify` reports these as `W-SLIVER` (thinner than
+`output.min_feature`, 0.6 mm, and at least 3 mm long). Fix them by construction, not by nudging:
+
+- **Shared construction points.** Shapes that meet use the *same* coordinates. Name the key points
+  in a comment at the top of the asset (shoulder point, nose line) and reuse them exactly.
+- **Overlap, don't butt.** The shape behind extends under the one in front (2-4 px or ~1 mm), so the
+  visible edge is the front shape's edge and nothing can open up between them.
+- Edges that read as one line (a diagonal through hair, jaw and lapel) must be one line: put the
+  points on it exactly, don't eyeball two edges that are "nearly" collinear.
+- Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element. Codes, brand
+  logos and placed .ai/.pdf/.eps artwork are never sliver-checked.
+
 ## When to stop
 
 Stop when **all** of these hold, then show the user and let them decide on taste:
 
-- No `E-*` diagnostics (only `E-PLACEHOLDER` if real assets are still owed).
+- No `E-*` diagnostics (only `E-PLACEHOLDER` if real assets are still owed), and no `W-SLIVER`.
 - If the job rebuilds something from a reference image, `reference:` is set in the job and verify reports
   `I-REFERENCE-MATCH` (defaults: 85% of the page matches, and no 1/48 grid cell below 75%). Fix the
   weakest cells first: the overall number hides local failures like a face.

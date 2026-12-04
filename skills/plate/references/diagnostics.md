@@ -31,6 +31,7 @@
 | W-HAIRLINE | stroke under 0.25 pt | thicken |
 | I-CODE-OK | barcode/QR scanned correctly (value shown) | quote it to the user |
 | W-REFERENCE-MATCH-LOW | build is below `reference.min_match` overall or `min_region` in its weakest grid cell | open `out/compare-heat.png` (magenta = different), fix the weakest cells first; see "When to stop" in SKILL.md |
+| W-SLIVER | a thin visible sliver (< `output.min_feature`, 0.6 mm; ≥ 3 mm long): background through a gap, a seam, or a double edge. Gives the colour, what's either side, and a box in mm | share construction points between the shapes, or extend the shape behind under the one in front; `plate look` zooms into each; `thin_ok: true` if the thin art is intended |
 | W-REFERENCE-REGION-LOW | a `reference.regions` area is below its area (`min`) or outline (`min_edges`) target; names the worst colour, where it's extra/missing (trim mm) | open `out/overlay-<region>.png` (magenta = the reference's edges); iterate the asset with `plate preview` |
 | I-REFERENCE-REGION | region meets both targets | |
 | I-REFERENCE-MATCH | both reference targets met | look at the proof anyway: the score can't judge likeness or taste |

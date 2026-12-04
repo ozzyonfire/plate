@@ -6,6 +6,7 @@
     plate tree    <job>                 resolved items: frame, ink bbox, overflow
     plate measure <job> <a> <b>         gaps / alignment between two items (ink + frame)
     plate compare <job> [ref.png] [--zoom x,y,w,h]  side by side + score; --zoom scores one area per colour
+    plate look    <job> [--zoom "x,y,w,h;..."]   whole page + zoomed tiles of every warning and region
     plate trace   <job|ref.png> [--box x,y,w,h] [--units px|mm]   reference -> per-colour outlines (measure)
     plate preview <asset.svg> [--job <job>|--ref ref.png]   one SVG in ~1 s, over the reference, scored
     plate fonts   [query]               exact font names Scribus can use
@@ -200,7 +201,8 @@ def resolve(yml, root, out):
               "min_text_pt": float(o.get("min_text_pt", 6)),
               "min_stroke_pt": float(o.get("min_stroke_pt", 0.25)),
               "min_ppi": float(o.get("min_ppi", 300)),
-              "min_clearance": float(mm(o.get("min_clearance", 0.5)))}
+              "min_clearance": float(mm(o.get("min_clearance", 0.5))),
+              "min_feature_mm": float(mm(o.get("min_feature", 0.6)))}
 
     swatches = [{"name": "Dieline", "cmyk": [0, 100, 0, 0], "spot": True},
                 {"name": "Plate Guide", "cmyk": [0, 0, 100, 0]}]
@@ -317,7 +319,10 @@ def resolve(yml, root, out):
         layer = e.get("layer", "Background" if e.get("bleed") else "Content")
         if layer not in LAYERS:
             raise SpecError(f"{eid}: layer must be one of {LAYERS}")
-        base = {"id": eid, "type": t, "layer": layer, "allow_overlap": list(e.get("allow_overlap", []))}
+        base = {"id": eid, "type": t, "layer": layer, "allow_overlap": list(e.get("allow_overlap", [])),
+                "thin_ok": bool(e.get("thin_ok")) or t in ("upca", "ean13", "qr") or bool(e.get("finished_art"))
+                or (t == "vector" and str(e.get("src", "")).lower().endswith((".ai", ".pdf", ".eps")))}
+        # ^ fine detail that isn't ours to fix: codes, brand logos, placed .ai/.pdf/.eps artwork
 
         if t in ("line", "polyline", "check"):
             if t == "check":  # tick mark inside a w x h box
@@ -964,6 +969,7 @@ def cmd_build(job, verify=False):
     proof = render_png(out / ".plate" / "proof.pdf", out / "proof.png", 150)
     if verify:
         diags += preflight(R, build, out)
+        diags += sliver_diags(R, out)
         ref = R.get("reference")
         if ref:
             trim = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "proof-trim.png", 150, trim_only=True)
@@ -1020,6 +1026,46 @@ def load_tree(job):
     if not p.exists():
         sys.exit("plate: run `plate verify` first")
     return json.loads(p.read_text()), out
+
+
+def sliver_diags(R, out, dpi=254):
+    """W-SLIVER: thin gaps, seams and double edges in the flattened art (see look.find_slivers)."""
+    from .look import find_slivers
+    tree = json.loads((out / ".plate" / "tree.json").read_text())
+    thin_ok = {i["id"] for i in R["items"] if i.get("thin_ok")}
+    excl = [t["frame"] for t in tree["items"] if t["type"] == "text" or t["id"] in thin_ok]
+    arr, ox, oy = raster_cmyk(out / ".plate" / "art.pdf", dpi)
+    sl = find_slivers(arr, ox, oy, dpi, R["page_mm"], R["swatches"], excl,
+                      R["output"].get("min_feature_mm", 0.6))
+    (out / ".plate" / "slivers.json").write_text(json.dumps(sl))
+    return [{"code": "W-SLIVER", "severity": "warning",
+             "message": f'{s["length_mm"]} mm sliver of {s["color"]} ({s["width_mm"]} mm wide) between '
+                        f'{" and ".join(s["between"]) or "?"} at {s["box_mm"]}.',
+             "hint": "Shapes that meet should share coordinates or overlap (extend the one behind under the "
+                     "one in front). `plate look <job>` zooms into each. Intentional thin art: thin_ok: true.",
+             "box_mm": s["box_mm"]} for s in sl]
+
+
+def cmd_sheet(job, extra=None):
+    """plate look <job>: whole page + zoomed tiles of every warning box and reference region."""
+    from .look import look_sheet
+    yml, root, out = job_paths(job)
+    rep = json.loads((out / "report.json").read_text())
+    tree = json.loads((out / ".plate" / "tree.json").read_text())
+    proof = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "look.png", 200, trim_only=True)
+    spots = []
+    for d in rep["diagnostics"]:
+        box = d.get("box_mm") or (d.get("score") or {}).get("box_mm")
+        if box and d["severity"] in ("error", "warning"):
+            spots.append({"label": d["code"] + " " + d["message"][:40], "box_mm": box})
+    spec = _reference_spec(load_job(yml, root), yml.parent)
+    for name, reg in ((spec or {}).get("regions") or {}).items():
+        spots.append({"label": f"region {name}", "box_mm": reg["box"]})
+    for z in extra or []:
+        spots.append({"label": "zoom", "box_mm": z})
+    png = look_sheet(proof, tree["trim_mm"], spots[:12], out / "look.png")
+    print(json.dumps({"look": str(png), "tiles": len(spots[:12]), "more": max(0, len(spots) - 12)}))
+    return 0
 
 
 def cmd_tree(job):
@@ -1182,6 +1228,9 @@ def main(argv=None):
     if cmd == "compare":
         zoom = [float(v) for v in opts["zoom"].split(",")] if "zoom" in opts else None
         return cmd_compare(pos[0], pos[1] if len(pos) > 1 else None, zoom)
+    if cmd == "look":
+        zooms = [[float(v) for v in z.split(",")] for z in opts["zoom"].split(";")] if "zoom" in opts else None
+        return cmd_sheet(pos[0], zooms)
     if cmd in ("trace", "preview"):
         return cmd_look(cmd, pos, opts)
     if cmd == "match":

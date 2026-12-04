@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image, ImageCms, ImageDraw
 
-from plate.look import _lab, compare_labels, edge_score, label_map, trace
+from plate.look import _lab, compare_labels, edge_score, find_slivers, label_map, trace
 
 PAL = [("Red", (202, 27, 11)), ("Cream", (250, 224, 188)), ("Ink", (19, 17, 13))]
 
@@ -48,3 +48,30 @@ def test_trace_finds_corners(tmp_path):
     x, y, w, h = red[0]["bbox"]
     assert abs(x - 10) <= 3 and abs(y - 10) <= 2 and abs(w - 80) <= 6 and abs(h - 70) <= 4
     assert (tmp_path / "trace.svg").exists()
+
+
+def _cmyk_raster(gap_px):
+    # 300 x 200 px page at 10 px/mm: red left half, yellow right half, `gap_px` of paper between them
+    a = np.zeros((200, 300, 4), np.uint8)
+    a[:, :150 - gap_px] = (0, 242, 255, 10)
+    a[:, 150:] = (0, 97, 255, 0)
+    return a
+
+
+SW = [{"name": "Red", "cmyk": [0, 95, 100, 4]}, {"name": "Yellow", "cmyk": [0, 38, 100, 0]}]
+
+
+def test_sliver_found_between_shapes_that_nearly_meet():
+    sl = find_slivers(_cmyk_raster(3), 0, 0, 254, [30, 20], SW)
+    assert len(sl) == 1
+    s = sl[0]
+    assert s["color"] == "paper" and set(s["between"]) == {"Red", "Yellow"}
+    assert 0.2 <= s["width_mm"] <= 0.4 and s["length_mm"] > 15
+
+
+def test_no_sliver_when_shapes_meet_or_overlap():
+    assert find_slivers(_cmyk_raster(0), 0, 0, 254, [30, 20], SW) == []
+
+
+def test_excluded_boxes_are_ignored():
+    assert find_slivers(_cmyk_raster(3), 0, 0, 254, [30, 20], SW, exclude_mm=[[13, 0, 3, 20]]) == []

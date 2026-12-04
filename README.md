@@ -33,7 +33,8 @@ can't reliably edit them. plate takes the approach code already uses:
 - **One source of truth.** The yaml holds every position (mm), colour (CMYK) and string. Outputs are rebuilt each run.
 - **A real print engine.** Not an SVG mock-up: PDF/X-4 with an output intent, plus an editable `.sla` for a designer.
 - **Machine-readable feedback.** `E-SAFE-ZONE`, `E-COLLISION`, `E-TEXT-OVERFLOW`, `E-TAC`,
-  `E-CODE-UNREADABLE` (every barcode/QR is test-scanned from the press PDF)… each with the item and a hint.
+  `E-CODE-UNREADABLE` (every barcode/QR is test-scanned from the press PDF), `W-SLIVER` (gaps and
+  seams where shapes almost meet)… each with the item and a hint.
 - **Look, don't trust.** Soft proofs render through the press ICC, so what you see is what will print.
 - **Inheritance.** Printer → brand kit → template → job. Brand colours live in one place; jobs are mostly content.
 
@@ -85,6 +86,7 @@ and uses a reference score to decide when it's close enough:
 | `plate render <job> --zoom x,y,w,h` | zoomed soft proof (`--layer proof\|art\|content\|press`) |
 | `plate tree <job>` / `plate measure <job> a b` | frames, ink boxes, gaps and alignment in mm |
 | `plate compare <job> [ref.png] [--zoom x,y,w,h]` | side by side with a reference image and a match score; `--zoom` scores one area per colour |
+| `plate look <job> [--zoom "x,y,w,h;…"]` | the whole page plus zoomed tiles of every warning and reference region, in one image |
 | `plate trace <job> --box x,y,w,h` | reference image → per-colour outlines with corner coordinates (measure, don't eyeball) |
 | `plate preview <asset.svg> --job <job>` | one SVG in ~1 s, over the reference, with area and outline scores |
 | `plate match '#30BEBC' …` | closest printable CMYK for screen colours, with ΔE |

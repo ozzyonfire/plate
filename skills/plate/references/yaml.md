@@ -17,7 +17,7 @@ trim: { shape: circle, diameter: 127 }          # or { shape: rect, width: 152.4
 bleed: 3
 safe: 3
 output: { profile: "ISO Coated v2 300% (basICColor)", tac: 300, crop_marks: true,
-          min_text_pt: 6, min_ppi: 300, min_clearance: 0.5 }
+          min_text_pt: 6, min_ppi: 300, min_clearance: 0.5, min_feature: 0.6 }   # min_feature: W-SLIVER width
 swatches:                        # CMYK 0-100 only. RGB swatches are an error.
   Forest: { cmyk: [80, 20, 90, 30] }
   PMS 3125: { cmyk: [80, 0, 20, 0], spot: true }
@@ -52,6 +52,7 @@ elements:
 - Positioning: `x`/`y`, `cx`/`cy` (centre), `x: center` / `y: center`, `size` (sets w = h).
 - `layer:` Background | Content (default). Full-bleed items go on Background automatically.
 - Intentional overlaps: `allow_overlap: [otherId]` on the element.
+- Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element skips `W-SLIVER`.
 - Built-in colours: `Black` (100K), `White`, `None`, `Registration`.
 - Inline styles in text: `{stylename|text}`.
 - A `src` starting with `brand:` resolves inside the brand kit folder.
