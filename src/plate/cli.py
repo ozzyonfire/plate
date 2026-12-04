@@ -1022,6 +1022,11 @@ def cmd_build(job, verify=False):
         return 1
     diags += build["diagnostics"]
     proof = render_png(out / ".plate" / "proof.pdf", out / "proof.png", 150)
+    # Write this build's geometry before any check reads it (the checks used to see the previous build's).
+    tree = {"job": R["job"], "trim_mm": R["page_mm"], "shape": R["shape"], "bleed_mm": R["bleed_mm"],
+            "safe_mm": R["safe_mm"], "items": [i for i in build["items"] if not i["id"].startswith("__")],
+            "images": R["images"]}
+    (out / ".plate" / "tree.json").write_text(json.dumps(tree, indent=1))
     if verify:
         diags += preflight(R, build, out)
         diags += sliver_diags(R, out)
@@ -1061,10 +1066,6 @@ def cmd_build(job, verify=False):
                                          f'outlines {(rs["edges"] or 0):.0%} (target {reg["min_edges"]:.0%}).{detail}',
                               "hint": f'Open {rs["overlay"]}: magenta lines are the reference\'s edges. '
                                       "Boxes are [x, y, w, h] in trim mm.", "score": rs})
-    tree = {"job": R["job"], "trim_mm": R["page_mm"], "shape": R["shape"], "bleed_mm": R["bleed_mm"],
-            "safe_mm": R["safe_mm"], "items": [i for i in build["items"] if not i["id"].startswith("__")],
-            "images": R["images"]}
-    (out / ".plate" / "tree.json").write_text(json.dumps(tree, indent=1))
     diags = apply_accepted(diags, R.get("accepted") or [])
     errors = [d for d in diags if d["severity"] == "error"]
     rep = {"ok": not errors, "job": R["job"],

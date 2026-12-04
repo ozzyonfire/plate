@@ -1,4 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="204" viewBox="84 1150 256 204">
+<!-- People, v3. Reference pixels, measured with `plate trace` (box 30,1140,330,215).
+     Three figures, each an arch body + round head, outlined in cream (3 px; the reference line is ~2 px) where bodies overlap:
+       black  body centre x 150, r 59, top 1251;   head (148.5, 1205.5) r 32.5
+       middle body centre x 223.5, r 55.5, top 1270: yellow left of x 199, blue right;  head (227, 1237.5) r 26
+       cream  body centre x 297, r 39.5, top 1309.5 (page colour, on the red arch; overlaps its head and
+                                         covers the red arch's right edge, so no red hairlines);  head (293, 1286) r 24
+     Bodies stand on y 1351. -->
 <rect x="84" y="1150" width="256" height="204" fill="none"/>
-<path d="M 95 1350 V 1296.0 A 51.0 51.0 0 0 1 197 1296.0 V 1350 Z" fill="#13110d" stroke="#fae0bc" stroke-width="7" stroke-linejoin="round"/><path d="M 222 1350 V 1322 A 52 52 0 0 0 170 1270 A 52 52 0 0 0 118 1322 V 1350 Z" fill="none"/><path d="M 170 1350 V 1323.0 A 53.0 53.0 0 0 1 276 1323.0 V 1350 Z" fill="#2b4f6c" stroke="#fae0bc" stroke-width="7" stroke-linejoin="round"/><path d="M 170 1350 V 1323 A 53 53 0 0 1 223 1270 V 1350 Z" fill="#fdac0a"/><path d="M 255 1350 V 1349.5 A 37.5 37.5 0 0 1 330 1349.5 V 1350 Z" fill="#fae0bc"/><circle cx="160" cy="1206" r="30" fill="#fae0bc"/><circle cx="230" cy="1236" r="27" fill="#fae0bc"/><circle cx="292" cy="1285" r="22" fill="#fae0bc"/>
+<path d="M 91 1351 V 1310 A 59 59 0 0 1 209 1310 V 1351 Z" fill="#13110d" stroke="#fae0bc" stroke-width="3" stroke-linejoin="round"/>
+<path d="M 168 1351 V 1325.5 A 55.5 55.5 0 0 1 279 1325.5 V 1351 Z" fill="#2b4f6c" stroke="#fae0bc" stroke-width="3" stroke-linejoin="round"/>
+<path d="M 168 1351 V 1325.5 A 55.5 55.5 0 0 1 199 1275.7 V 1351 Z" fill="#fdac0a"/>
+<path d="M 168 1351 V 1325.5 A 55.5 55.5 0 0 1 279 1325.5 V 1351" fill="none" stroke="#fae0bc" stroke-width="3"/>  <!-- outline again on top of the yellow, so it is one even 3 px line -->
+<path d="M 257.5 1351 V 1349 A 39.5 39.5 0 0 1 336.5 1349 V 1351 Z" fill="#fae0bc"/>  <!-- in front of the blue body: it cuts the blue's lower right -->
+<circle cx="148.5" cy="1205.5" r="32.5" fill="#fae0bc"/>
+<circle cx="227" cy="1237.5" r="26" fill="#fae0bc"/>
+<circle cx="293" cy="1286" r="24" fill="#fae0bc"/>
 </svg>

@@ -1,0 +1,96 @@
+# POSTER-A2: "ozzyonfire" Bauhaus maker poster, A2 portrait (420 × 594 mm).
+# Rebuilt as vector from an AI-generated reference image (reference only: `plate compare`, never placed).
+# Paths keep the reference's pixel coordinates (scale: 0.398104 = mm per px).
+# Other coordinates were measured on the 1055 × 1491 px reference and converted at 1 px = 0.3981 mm.
+# Illustrations are hand-drawn SVGs in assets/ using only the brand palette.
+
+job: POSTER-A2
+title: ozzyonfire poster (A2)
+brand: ozzyonfire
+# The AI-generated image this was rebuilt from. Reference only: scored by verify, never placed.
+reference:
+  src: assets/reference.png
+  min_match: 0.85
+  regions:                                   # small areas scored at high resolution, per colour
+    face: { box: [0, 110, 145, 140], min: 0.9 }   # head, glasses, ear, beard
+
+output: { min_feature: 1.0 }
+
+# Findings a person looked at and decided are intended. Each needs a reason; errors can't be accepted.
+accepted:
+  - { code: W-SLIVER, box: [130, 188, 10, 8], reason: "the black wedge under the nose is a sharp point, as in the reference" }   # A2 is seen from further away than a label: flag gaps up to 1 mm
+  # Where we depart from the reference on purpose. The reference is a guide, not the spec.
+  - { code: W-REFERENCE-OBJECT-LOW, item: screwdriver, reason: "the client prefers our screwdriver to the reference's (pass 6 review)" }
+  - { code: W-REFERENCE-OBJECT-LOW, item: cloud, reason: "centred in its arch on purpose (pass 5); the reference has it 5 mm off-centre" }
+
+trim: { shape: rect, width: 420, height: 594 }
+bleed: 3
+safe: 3
+
+# hex colours used inside the SVG illustrations -> brand swatches
+palette: &palette { "#ca1b0b": Red, "#fdac0a": Yellow, "#2b4f6c": Blue, "#13110d": Ink, "#fae0bc": Cream }
+
+elements:
+  # ---------- ground
+  - { id: bg, type: rect, bleed: true, fill: Cream }
+  # ---------- header: red L with a rounded inner corner, title, rules
+  - { id: red_l, type: path, d: "M -12 -12 H 232 V 62 H 112 A 50 50 0 0 0 62 112 V 300 H -12 Z", scale: 0.398104, fill: Red, layer: Background }
+  - { id: vrule1, type: rect, x: 394.32, y: -4.78, w: 1.99, h: 137.5, fill: Ink, layer: Background }
+  - { id: vrule2, type: rect, x: 401.49, y: -4.78, w: 1.99, h: 137.5, fill: Ink, layer: Background }
+  - { id: vrule3, type: rect, x: 408.65, y: -4.78, w: 1.99, h: 137.5, fill: Ink, layer: Background }
+  - { id: title, type: text, style: display, text: "OZZYONFIRE", x: 31.85, y: 26.27, w: 382.18 }
+  - { id: rule_top, type: rect, x: 161.23, y: 105.5, w: 227.72, h: 2.39, fill: Red }
+  - { id: tag_bar, type: rect, x: 161.23, y: 132.17, w: 246.03, h: 39.81, fill: Red }
+  - { id: tag, type: text, style: bar, text: "maker / developer / dad", x: 170.39, y: 139.34, w: 243.64, allow_overlap: [tag_bar] }
+  - { id: lede, type: text, style: lede, text: "building worlds from\ntools and logic", x: 167.2, y: 190.29, w: 250.81 }
+  # importance: how much each object matters to the design. verify compares every object that has one with
+# the reference in its own box (area + outlines): high = 92% / 85%, normal = 85% / 70%.
+# ---------- portrait block
+  - { id: red_disc, type: ellipse, cx: 84.4, cy: 187.11, w: 151.28, h: 199.05, fill: Red, layer: Background }
+  - { id: yellow_edge, type: rect, x: -4.78, y: 119.43, w: 29.46, h: 195.07, fill: Yellow, layer: Background }
+  # arc rx 158: the reference leaves a 4 px (1.6 mm) cream gap before red_block (x 410 px), and a wide one to the server
+  - { id: blue_quarter, type: path, d: "M 248 935 V 928 H 244 V 714 H 248 A 158 221 0 0 1 406 935 Z", scale: 0.398104, fill: Blue, layer: Background }
+  # ref_box skips the reference's 4 mm paper border on the left: our art runs into the bleed there
+  - { id: portrait, type: vector, src: assets/portrait.svg, x: -4.78, y: 106.69, w: 147.3, colors: *palette, layer: Background, importance: high, ref_box: [4, 105.19, 146.3, 270.53] }
+  # ---------- tech row
+  - { id: server, type: vector, src: assets/server.svg, x: 167.2, y: 274.69, w: 75.64, colors: *palette, importance: high }
+  - { id: monitor, type: vector, src: assets/monitor.svg, x: 246.82, y: 288.63, w: 74.05, colors: *palette, importance: normal }
+  - { id: blue_strip, type: rect, x: 394.12, y: 260.76, w: 30.65, h: 69.67, fill: Blue, layer: Background }
+  - { id: red_strip, type: rect, x: 394.9, y: 326.45, w: 29.87, h: 33.83, fill: Red, layer: Background }   # starts under vrule_right: overlap, don't butt
+  - { id: arch, type: path, d: "M 812 905 V 781 A 90 90 0 0 1 992 781 V 905 Z", scale: 0.398104, fill: Blue }
+  - { id: cloud, type: vector, src: assets/cloud.svg, x: 329.23, y: 287.43, w: 59.72, colors: *palette, importance: normal }
+  # ---------- play row
+  - { id: red_block, type: rect, x: 163.22, y: 357.5, w: 160.04, h: 33.84, fill: Red }
+  - { id: yellow_half, type: path, d: "M 375 1130 A 215 215 0 0 1 805 1130 Z", scale: 0.398104, fill: Yellow }
+  - { id: robot_bg, type: rect, x: 237.27, y: 372.23, w: 84.4, h: 77.63, fill: Ink }
+  - { id: red_post, type: rect, x: 320.47, y: 370.24, w: 18.31, h: 99.92, fill: Red }
+  - { id: cup_bg, type: rect, x: 323.26, y: 360.28, w: 71.66, h: 87.58, fill: Ink }
+  - { id: wire, type: path, d: "M 921 816 V 846 H 893 V 935 H 588", scale: 0.398104, stroke: { color: Cream, width: 4.5, join: round } }
+  - { id: node1, type: ellipse, cx: 355.51, cy: 339.18, size: 9.55, fill: Cream }
+  - { id: node2, type: ellipse, cx: 234.09, cy: 369.6, size: 11.94, fill: Cream }
+  - { id: cord, type: rect, x: 233.09, y: 376.21, w: 1.99, h: 25.08, fill: Cream }
+  - { id: gamepad, type: vector, src: assets/gamepad.svg, x: 164.02, y: 398.1, w: 93.95, colors: *palette, importance: high }
+  - { id: robot, type: vector, src: assets/robot.svg, x: 264.34, y: 381.38, w: 56.93, colors: *palette, importance: high }
+  - { id: cup, type: vector, src: assets/cup.svg, x: 342.37, y: 378.2, w: 69.67, colors: *palette, importance: high }
+  - { id: vrule_right, type: rect, x: 393.13, y: 260.76, w: 1.99, h: 276.68, fill: Ink }
+  # ---------- tools row
+  - { id: grid_panel, type: rect, x: 3.98, y: 372.23, w: 93.95, h: 78.03, fill: Blue }
+  - { id: grid_lines, type: path, d: "M 43 935 V 1131 M 76 935 V 1131 M 109 935 V 1131 M 142 935 V 1131 M 175 935 V 1131 M 208 935 V 1131 M 241 935 V 1131 M 10 968 H 246 M 10 1001 H 246 M 10 1034 H 246 M 10 1067 H 246 M 10 1100 H 246", scale: 0.398104, stroke: { color: Cream, width: 0.8 }, thin_ok: true }   # hairline grid is the design
+  - { id: compass, type: vector, src: assets/compass.svg, x: 37.82, y: 370.24, w: 59.72, colors: *palette, importance: high }
+  - { id: screwdriver, type: vector, src: assets/screwdriver.svg, x: 102.71, y: 373.42, w: 17.52, colors: *palette, importance: normal }
+  - { id: wrench, type: vector, src: assets/wrench.svg, x: 120.23, y: 374.22, w: 34.24, colors: *palette, importance: normal }
+  # ---------- people + mottos
+  - { id: yellow_corner, type: path, d: "M 855 1120 A 200 200 0 0 0 1055 1320 H 1067 V 1120 Z", scale: 0.398104, fill: Yellow, layer: Background }
+  # black arch traced: left edge x 20, taller than a circle (ry 156)
+  - { id: black_arch, type: path, d: "M 20 1350 V 1309 A 130 156 0 0 1 280 1309 V 1350 Z", scale: 0.398104, fill: Ink }
+  # red arch traced: x 83-336, peak at (188, 1137). Lopsided in the reference (flatter on the left), kept:
+  # two elliptical arcs that meet at the peak with a horizontal tangent, so the join is smooth.
+  # Its right edge stops at y 1330 (as in the reference) instead of running into a hairline beside the cream body.
+  - { id: red_arch, type: path, d: "M 83 1350 V 1185 A 105 48 0 0 1 188 1137 A 148 172 0 0 1 336 1309 V 1330 H 300 V 1350 Z", scale: 0.398104, fill: Red }
+  - { id: people, type: vector, src: assets/people.svg, x: 33.44, y: 457.82, w: 101.91, colors: *palette, importance: high }
+  - { id: rule_mid, type: rect, x: 118.0, y: 468.17, w: 204.46, h: 1.99, fill: Red }
+  - { id: motto, type: text, style: motto, text: "craft • code • curiosity", x: 142.52, y: 482.5, w: 254.79 }
+  - { id: rule_low, type: rect, x: 142.52, y: 523.91, w: 252.6, h: 1.99, fill: Red }
+  - { id: foot_block, type: rect, x: 7.96, y: 541.42, w: 24.68, h: 39.81, fill: Ink }
+  - { id: band, type: rect, x: 36.63, y: 539.43, w: 375.41, h: 42.6, fill: Blue }
+  - { id: band_text, type: text, style: band, text: "systems • play • invention", x: 65.69, y: 544.61, w: 338.39, allow_overlap: [band] }

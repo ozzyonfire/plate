@@ -1,10 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="186" height="168" viewBox="620 725 186 168">
+<!-- Monitor, v2. Reference pixels, measured with `plate trace` (box 612,718,200,182).
+     Body 621-803 x 726-858; a 7 px cream bezel line (outer 636-789 x 740-844); neck 693-732 down to 876,
+     foot 669-757 x 876-890. Glyphs "</>" in 5 px strokes, smaller and finer than v1. -->
 <rect x="620" y="725" width="186" height="168" fill="none"/>
-
-<rect x="622" y="727" width="182" height="137" rx="5" fill="#13110d"/>
-<rect x="638" y="743" width="150" height="105" rx="2" fill="none" stroke="#fae0bc" stroke-width="5"/>
-<path d="M 692 778 L 670 795 L 692 812" fill="none" stroke="#fae0bc" stroke-width="8" stroke-linecap="square"/>
-<path d="M 704 818 L 722 772" stroke="#fae0bc" stroke-width="8"/>
-<path d="M 734 778 L 756 795 L 734 812" fill="none" stroke="#fae0bc" stroke-width="8" stroke-linecap="square"/>
-<rect x="700" y="864" width="26" height="16" fill="#13110d"/><rect x="668" y="880" width="92" height="11" fill="#13110d"/>
+<rect x="621" y="726" width="182" height="132" rx="3" fill="#13110d"/>
+<rect x="639.5" y="743.5" width="146" height="96" rx="2" fill="none" stroke="#fae0bc" stroke-width="7"/>
+<rect x="693" y="856" width="39" height="21" fill="#13110d"/>
+<rect x="669" y="876" width="88" height="14" rx="2" fill="#13110d"/>
+<g fill="none" stroke="#fae0bc" stroke-width="5">
+<path d="M 691 776 L 670 790.5 L 691 805"/>
+<path d="M 725 766 L 705 814"/>
+<path d="M 738 776 L 759 790.5 L 738 805"/>
+</g>
 </svg>

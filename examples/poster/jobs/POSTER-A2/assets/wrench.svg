@@ -1,7 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="86" height="190" viewBox="302 940 86 190">
+<!-- Wrench, v2. Reference pixels, measured with `plate trace` (box 296,930,98,205).
+     Open-jaw head 310-386 wide: two jaw tips (330,948) and (365,949) either side of a U-slot that
+     bottoms out at (349,988). The neck narrows into a 35 px handle (331-366) down to y 1128. -->
 <rect x="302" y="940" width="86" height="190" fill="none"/>
-
-<circle cx="345" cy="984" r="40" fill="#13110d"/>
-<rect x="333" y="1000" width="25" height="128" rx="4" fill="#13110d"/>
-<path d="M 334 940 H 357 V 978 H 334 Z" fill="#fae0bc"/>
+<path d="M 330 948 L 332 950 L 332 978 Q 339 987 349 988 Q 359 987 363 980 L 365 949
+         Q 377 956 382 966 Q 386 976 385 986 Q 382 999 365 1015 L 366 1128 L 331 1128 L 331 1015
+         Q 315 1003 310 987 L 310 974 Q 314 960 330 948 Z" fill="#13110d"/>
 </svg>

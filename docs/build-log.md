@@ -520,3 +520,61 @@ Left for later (all still warn): the people group 44 %, the wrench and screwdriv
 69 %, the portrait 84 % (target 85 %), and the cloud 6 % (moved on purpose: centred in its arch).
 
 **Cost:** 34 calls, 41k output, 6.6M processed (main session, no subagent).
+
+### Seventh pass: the rest of the objects, and two departures on purpose
+
+The user, looking at the redrawn icons: *"I actually like your interpretation of the screwdriver better
+than the reference."* That's the most useful sentence of the whole experiment. The reference is a guide,
+not the spec; the person is the spec. The decision now lives in the job, next to the other deliberate
+departure (the centred cloud):
+
+```yaml
+accepted:
+  - { code: W-REFERENCE-OBJECT-LOW, item: screwdriver, reason: "the client prefers our screwdriver to the reference's (pass 6 review)" }
+  - { code: W-REFERENCE-OBJECT-LOW, item: cloud, reason: "centred in its arch on purpose (pass 5); the reference has it 5 mm off-centre" }
+```
+
+The score is still reported and the reason travels with it, so a future pass, or another agent,
+knows not to "fix" either.
+
+Then the same trace-and-redraw method on everything else that warned:
+
+| object | outlines before | after | what was wrong |
+|---|---|---|---|
+| wrench | 27% | 100% | a round head; the reference has an open jaw with a U-slot and a handle 40 % wider |
+| monitor | 67% | 100% | bezel line too thin and too far in, glyphs too big and too heavy |
+| people | 44% | 87% | bodies too small and set too high, the yellow/blue split in the wrong place, the third figure behind instead of in front, a cream outline twice as thick as the reference's, and the red and black arches behind them the wrong shapes (both turned out to be ellipses, not circles; the red one lopsided) |
+| portrait | 83% | 88% | nothing new: see below |
+
+**Two measuring lessons.**
+
+1. *Preview alone misled on a group.* The people SVG previewed at 53 % because the red arch behind it
+   is a separate element and isn't in the preview. The full build is the only fair judge when an
+   object's look depends on its neighbours.
+2. *Know what the score is counting before you chase it.* The portrait sat at 83 % for two passes. A
+   per-colour breakdown showed the reference has a 4 mm paper border down its left edge (the AI image's
+   margin), while our art runs into the bleed: 241 mm of "wrong outline" that no redraw could fix. I
+   first tried moving the red disc 7 mm (a parameter search suggested it). The score didn't move, so I
+   reverted it. The honest fix was `ref_box` on the portrait, so the comparison skips the border, with a
+   comment saying why. It's a fine line: moving the measuring box until a test passes is the classic
+   way to lie to yourself. What makes it legitimate is that the excluded strip isn't artwork in the
+   reference, and the comment says so.
+
+**A bug that had been there all along.** After cleaning `out/`, verify crashed: the sliver check and
+the object scores read `tree.json` (the build's geometry) *before* this build wrote it. So on every
+earlier run they had used the **previous** build's positions. That's why a moved icon's first
+verify could score it in its old place. Now the geometry is written first.
+
+**Seams again.** Every redraw left new hairlines where it met its neighbours (a red edge beside the
+third figure's body, a half-covered outline). The sliver check caught each one, and each fix was a
+coordinate snap or a deliberate overlap, with a comment.
+
+**Result:** `verify` has 0 warnings and 14 info. Every scored object passes or carries a stated reason.
+Page match is 96 %, the face 97 % / 85 %.
+
+**Cost:** 33 calls, 32k output, 5.4M processed (main session).
+
+**Totals for the poster stress test**, from the first build to here: seven passes. The tools grew out of
+what each pass couldn't see: reference scores, regions, trace and preview, the sliver check, `look`,
+tile scans with a subagent, per-object scores, accepted findings, and two Scribus placement traps
+turned into a fix and a check.

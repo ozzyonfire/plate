@@ -19,6 +19,9 @@ output: { min_feature: 1.0 }
 # Findings a person looked at and decided are intended. Each needs a reason; errors can't be accepted.
 accepted:
   - { code: W-SLIVER, box: [130, 188, 10, 8], reason: "the black wedge under the nose is a sharp point, as in the reference" }   # A2 is seen from further away than a label: flag gaps up to 1 mm
+  # Where we depart from the reference on purpose. The reference is a guide, not the spec.
+  - { code: W-REFERENCE-OBJECT-LOW, item: screwdriver, reason: "the client prefers our screwdriver to the reference's (pass 6 review)" }
+  - { code: W-REFERENCE-OBJECT-LOW, item: cloud, reason: "centred in its arch on purpose (pass 5); the reference has it 5 mm off-centre" }
 
 trim: { shape: rect, width: 420, height: 594 }
 bleed: 3
@@ -47,7 +50,8 @@ elements:
   - { id: yellow_edge, type: rect, x: -4.78, y: 119.43, w: 29.46, h: 195.07, fill: Yellow, layer: Background }
   # arc rx 158: the reference leaves a 4 px (1.6 mm) cream gap before red_block (x 410 px), and a wide one to the server
   - { id: blue_quarter, type: path, d: "M 248 935 V 928 H 244 V 714 H 248 A 158 221 0 0 1 406 935 Z", scale: 0.398104, fill: Blue, layer: Background }
-  - { id: portrait, type: vector, src: assets/portrait.svg, x: -4.78, y: 106.69, w: 147.3, colors: *palette, layer: Background, importance: high }
+  # ref_box skips the reference's 4 mm paper border on the left: our art runs into the bleed there
+  - { id: portrait, type: vector, src: assets/portrait.svg, x: -4.78, y: 106.69, w: 147.3, colors: *palette, layer: Background, importance: high, ref_box: [4, 105.19, 146.3, 270.53] }
   # ---------- tech row
   - { id: server, type: vector, src: assets/server.svg, x: 167.2, y: 274.69, w: 75.64, colors: *palette, importance: high }
   - { id: monitor, type: vector, src: assets/monitor.svg, x: 246.82, y: 288.63, w: 74.05, colors: *palette, importance: normal }
@@ -77,8 +81,12 @@ elements:
   - { id: wrench, type: vector, src: assets/wrench.svg, x: 120.23, y: 374.22, w: 34.24, colors: *palette, importance: normal }
   # ---------- people + mottos
   - { id: yellow_corner, type: path, d: "M 855 1120 A 200 200 0 0 0 1055 1320 H 1067 V 1120 Z", scale: 0.398104, fill: Yellow, layer: Background }
-  - { id: black_arch, type: path, d: "M 20 1350 V 1300 A 130 130 0 0 1 280 1300 V 1350 Z", scale: 0.398104, fill: Ink }
-  - { id: red_arch, type: path, d: "M 85 1350 V 1275 A 130 130 0 0 1 345 1275 V 1350 Z", scale: 0.398104, fill: Red }
+  # black arch traced: left edge x 20, taller than a circle (ry 156)
+  - { id: black_arch, type: path, d: "M 20 1350 V 1309 A 130 156 0 0 1 280 1309 V 1350 Z", scale: 0.398104, fill: Ink }
+  # red arch traced: x 83-336, peak at (188, 1137). Lopsided in the reference (flatter on the left), kept:
+  # two elliptical arcs that meet at the peak with a horizontal tangent, so the join is smooth.
+  # Its right edge stops at y 1330 (as in the reference) instead of running into a hairline beside the cream body.
+  - { id: red_arch, type: path, d: "M 83 1350 V 1185 A 105 48 0 0 1 188 1137 A 148 172 0 0 1 336 1309 V 1330 H 300 V 1350 Z", scale: 0.398104, fill: Red }
   - { id: people, type: vector, src: assets/people.svg, x: 33.44, y: 457.82, w: 101.91, colors: *palette, importance: high }
   - { id: rule_mid, type: rect, x: 118.0, y: 468.17, w: 204.46, h: 1.99, fill: Red }
   - { id: motto, type: text, style: motto, text: "craft • code • curiosity", x: 142.52, y: 482.5, w: 254.79 }
