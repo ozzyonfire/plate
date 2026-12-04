@@ -30,6 +30,8 @@
 | W-RICH-BLACK-TEXT | small text in rich black | use `Black` (100K) |
 | W-HAIRLINE | stroke under 0.25 pt | thicken |
 | I-CODE-OK | barcode/QR scanned correctly (value shown) | quote it to the user |
+| W-REFERENCE-MATCH-LOW | build is below `reference.min_match` overall or `min_region` in its weakest grid cell | open `out/compare-heat.png` (magenta = different), fix the weakest cells first; see "When to stop" in SKILL.md |
+| I-REFERENCE-MATCH | both reference targets met | look at the proof anyway: the score can't judge likeness or taste |
 | I-IMAGE-CROPPED / I-RGB-IMAGE | information | — |
 
 Checks are measured on rendered ink, per item, not on bounding boxes. Trust them over eyeballing for

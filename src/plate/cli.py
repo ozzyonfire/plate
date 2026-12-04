@@ -468,6 +468,7 @@ def resolve(yml, root, out):
         "output": output, "swatches": swatches, "styles": styles, "items": items,
         "layers": LAYERS, "nonprinting_layers": NONPRINTING, "out": str(out),
         "images": images_meta,
+        "reference": _reference_spec(j, root),
     }
     return resolved, errs
 
@@ -515,6 +516,78 @@ def path_item(e, eid, base, color, stroke, out):
     f.write_text(svg)
     return {**base, "type": "vector", "file": str(f), "native": True, "x": x0, "y": y0, "w": w, "h": h,
             "colors": {"#000000": "Black", "#ffffff": "White", **cmap}}
+
+
+def _reference_spec(j, root):
+    """`reference: { src: ref.png, min_match: 0.85, min_region: 0.75 }` (or a path). Reference only: never placed."""
+    r = j.get("reference")
+    if not r:
+        return None
+    r = {"src": r} if isinstance(r, str) else dict(r)
+    src = (root / r["src"]).resolve()
+    if not src.exists():
+        raise SpecError(f"reference: missing {src}")
+    return {"src": str(src), "min_match": float(r.get("min_match", 0.85)),
+            "min_region": float(r.get("min_region", 0.75)), "slack_mm": float(r.get("slack_mm", 3)),
+            "tolerance": float(r.get("tolerance", 12))}
+
+
+def reference_score(proof_png, ref_path, page_mm, out, tolerance=12.0, grid=(6, 8), slack_mm=3.0):
+    """How closely the build matches a reference image, region by region.
+
+    Both images are reduced to ~300 px on the long side and blurred, so paper texture, print grain and
+    anti-aliasing don't count; then compared in CIELAB. `match` = share of pixels within `tolerance`
+    ΔE of the reference *somewhere within `slack_mm`*, so a shape a few millimetres off its reference
+    position isn't punished along every edge. `regions` lists the worst grid cells in trim millimetres. A heatmap is written to
+    out/compare-heat.png (red = different)."""
+    from PIL import ImageCms, ImageFilter
+    a = Image.open(proof_png).convert("RGB")
+    b = Image.open(ref_path).convert("RGB")
+    long_side = 300
+    sz = (long_side, round(long_side * a.height / a.width)) if a.width >= a.height else \
+         (round(long_side * a.width / a.height), long_side)
+    a = a.resize(sz, Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2))
+    b = b.resize(sz, Image.LANCZOS).filter(ImageFilter.GaussianBlur(1.2))
+    srgb, lab = ImageCms.createProfile("sRGB"), ImageCms.createProfile("LAB")
+    t = ImageCms.buildTransform(srgb, lab, "RGB", "LAB")
+
+    def L(im):
+        v = np.asarray(ImageCms.applyTransform(im, t)).astype(float)
+        return np.stack([v[..., 0] * 100 / 255, v[..., 1] - 128, v[..., 2] - 128], -1)
+    la, lb = L(a), L(b)
+    r = max(0, round(slack_mm * sz[0] / page_mm[0]))
+    pad = np.pad(lb, ((r, r), (r, r), (0, 0)), mode="edge")
+    de = np.full(la.shape[:2], np.inf)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            shifted = pad[r + dy:r + dy + la.shape[0], r + dx:r + dx + la.shape[1]]
+            de = np.minimum(de, np.linalg.norm(la - shifted, axis=-1))
+    ok = de < tolerance
+    W, H = page_mm
+    gx, gy = grid
+    cells = []
+    for j in range(gy):
+        for i in range(gx):
+            ys, ye = j * sz[1] // gy, (j + 1) * sz[1] // gy
+            xs, xe = i * sz[0] // gx, (i + 1) * sz[0] // gx
+            cells.append({"cell": f"{'ABCDEFGHIJ'[i]}{j + 1}",
+                          "region_mm": [round(W * i / gx, 1), round(H * j / gy, 1), round(W / gx, 1), round(H / gy, 1)],
+                          "match": round(float(ok[ys:ye, xs:xe].mean()), 3)})
+    cells.sort(key=lambda c: c["match"])
+    heat = np.asarray(a.convert("L").convert("RGB")).astype(float) * 0.55 + 115
+    k = np.clip((de - tolerance / 2) / tolerance, 0, 1)[..., None]
+    heat = heat * (1 - 0.85 * k) + np.array([236, 0, 140]) * 0.85 * k
+    hm = Image.fromarray(heat.astype("uint8")).resize((sz[0] * 3, sz[1] * 3), Image.NEAREST)
+    d = ImageDraw.Draw(hm)
+    for i in range(1, gx):
+        d.line([(i * hm.width / gx, 0), (i * hm.width / gx, hm.height)], fill=(0, 120, 255))
+    for j in range(1, gy):
+        d.line([(0, j * hm.height / gy), (hm.width, j * hm.height / gy)], fill=(0, 120, 255))
+    for c in cells:
+        i, jj = "ABCDEFGHIJ".index(c["cell"][0]), int(c["cell"][1:]) - 1
+        d.text((i * hm.width / gx + 4, jj * hm.height / gy + 3), f'{c["cell"]} {c["match"]:.0%}', fill=(0, 60, 200))
+    hm.save(out / "compare-heat.png")
+    return {"match": round(float(ok.mean()), 3), "worst": cells[:5], "heatmap": str(out / "compare-heat.png")}
 
 
 def prep_image(e, root, out, w, h, eid):
@@ -878,6 +951,19 @@ def cmd_build(job, verify=False):
     proof = render_png(out / ".plate" / "proof.pdf", out / "proof.png", 150)
     if verify:
         diags += preflight(R, build, out)
+        ref = R.get("reference")
+        if ref:
+            trim = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "proof-trim.png", 150, trim_only=True)
+            sc = reference_score(trim, ref["src"], R["page_mm"], out, ref["tolerance"], slack_mm=ref["slack_mm"])
+            worst = ", ".join(f'{c["cell"]} {c["match"]:.0%} at {c["region_mm"]}' for c in sc["worst"][:3])
+            ok = sc["match"] >= ref["min_match"] and sc["worst"][0]["match"] >= ref["min_region"]
+            diags.append({"code": "I-REFERENCE-MATCH" if ok else "W-REFERENCE-MATCH-LOW",
+                          "severity": "info" if ok else "warning",
+                          "message": f'Matches the reference {sc["match"]:.0%} overall (target {ref["min_match"]:.0%}), '
+                                     f'weakest region {sc["worst"][0]["match"]:.0%} (target {ref["min_region"]:.0%}). '
+                                     f"Weakest: {worst}.",
+                          "hint": f'Look at {sc["heatmap"]} and zoom into the weakest regions '
+                                  "(plate render --zoom x,y,w,h).", "score": sc})
     tree = {"job": R["job"], "trim_mm": R["page_mm"], "shape": R["shape"], "bleed_mm": R["bleed_mm"],
             "safe_mm": R["safe_mm"], "items": [i for i in build["items"] if not i["id"].startswith("__")],
             "images": R["images"]}
@@ -954,7 +1040,10 @@ def cmd_compare(job, ref):
     d.text((a.width + 25, 8), "REFERENCE", fill="black")
     dst = out / "compare.png"
     canvas.save(dst)
-    print(dst)
+    tree = out / ".plate" / "tree.json"
+    page = json.loads(tree.read_text())["trim_mm"] if tree.exists() else [1, 1]
+    sc = reference_score(proof, ref, page, out)
+    print(json.dumps({"compare": str(dst), **sc}, indent=1))
 
 
 def cmd_fonts(q=None, start="."):

@@ -29,6 +29,24 @@ around a missing engine.
 5. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
 6. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
 
+## When to stop
+
+Stop when **all** of these hold, then show the user and let them decide on taste:
+
+- No `E-*` diagnostics (only `E-PLACEHOLDER` if real assets are still owed).
+- If the job rebuilds something from a reference image, `reference:` is set in the job and verify reports
+  `I-REFERENCE-MATCH` (defaults: 85% of the page matches, and no 1/48 grid cell below 75%). Fix the
+  weakest cells first: the overall number hides local failures like a face.
+- You have looked at the proof and can name nothing that is obviously wrong.
+
+Stop **early** and check in when progress stalls: two rounds in a row that raise the weakest region by
+less than 2 points, or a fix that just moves the worst region somewhere else. Each round costs a full
+build plus image reads, so after ~5 rounds without meeting targets, report the score, show the heatmap
+and ask. Don't lower a threshold to pass; say which target you missed and why.
+
+The score measures colour and position, not likeness. Hitting it means "close enough to judge", not
+"approved".
+
 Use `plate measure <job> <idA> <idB>` for gaps/alignment and `plate tree <job>` for every frame and ink box.
 Report numbers ("gap 2.0 mm", "QR scans as …") rather than impressions.
 

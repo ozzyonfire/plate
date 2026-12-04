@@ -6,6 +6,8 @@ The origin is the top-left of the **trim** box. Elements paint in order: later o
 ```yaml
 job: SKU-CODE                    # output file names (defaults to the folder name)
 title: ...                       # PDF title (required by PDF/X)
+reference: { src: ref.png, min_match: 0.85, min_region: 0.75 }   # optional; scored by verify, never placed
+                                 # also: tolerance (ΔE, default 12), slack_mm (position slack, default 3)
 trim: { shape: circle, diameter: 127 }          # or { shape: rect, width: 152.4, height: 152.4, radius: 3 }
 bleed: 3
 safe: 3

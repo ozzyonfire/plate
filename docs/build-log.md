@@ -165,3 +165,65 @@ Five builds from start to green.
 What I'd add next because of this: a `plate measure`-style tool that samples the *reference* (colours,
 text widths → font sizes) so step 1 and 3 aren't ad-hoc scripts; and a warning when a Background item
 is painted over Content-intended art, since "it vanished" is a real failure that preflight can't see yet.
+
+### Second pass: when should an agent stop?
+
+The user's verdict on the first poster: "pretty good… this needs another pass before it is
+acceptable." Fair, and it raised the real design question: **the agent had no definition of done
+beyond "preflight is green".** Preflight says the file will *print*; nothing said whether it looks like
+what was asked for. So I stopped when it felt finished, which is not a rule.
+
+**What changed in plate:** a job can now declare its reference image:
+
+```yaml
+reference: { src: assets/reference.png, min_match: 0.85, min_region: 0.75 }
+```
+
+`plate verify` then scores the soft proof against it: both images are shrunk and blurred (so paper
+grain and anti-aliasing don't count), compared in CIELAB, and a pixel "matches" if the reference has a
+colour within ΔE 12 *somewhere within 3 mm*. That slack matters: without it, a shape 2 mm off was
+punished along every edge and the first poster scored a misleading 66%. With it, 88%.
+
+Two numbers, because one lies. The overall score was already 88% while the face, the worst part, was
+invisible in the average. So the page is cut into a 6 × 8 grid and the **weakest cell** must also pass
+(75%). verify reports `W-REFERENCE-MATCH-LOW` naming the worst cells in millimetres, and writes a
+heatmap (`out/compare-heat.png`, magenta = different) that the agent reads instead of guessing.
+
+**The stopping rule** (now in SKILL.md): stop when there are no errors, both reference targets pass,
+and the agent has looked at the proof. Stop *early* and ask when two rounds in a row raise the weakest
+cell by less than 2 points, or a fix just moves the problem elsewhere. Never lower a threshold to pass.
+And the score means "close enough to judge", not "approved": it measures colour and position, not
+likeness.
+
+**How the second pass went (weakest cell / overall):**
+
+| round | change | weakest | overall |
+|---|---|---|---|
+| 0 | first poster, scored | 56% (people icon) | 88% |
+| 1 | redrew portrait shoulders + people icon | 45% (A4) ↓ | 89% |
+| 2 | hair, neck, mouth | 59% | 90% |
+| 3 | closed gaps, longer yellow strip | 63% | 90% |
+| 4 | **sampled the reference's colours along rows** instead of eyeballing; rebuilt shoulders | 71% | 92% |
+| 5 | cloud arch height, black block width | 74% | 92% |
+| 6 | made the red disc a true circle | 72% ↓ | 90% ↓ (regression, reverted) |
+| 7 | kept the ellipse, painted the neck cream instead | **75%** ✓ | **92%** ✓ |
+
+Round 1 is the argument for the per-region score: the overall number went *up* while the portrait got
+visibly worse, and only the weakest-cell number caught it. Round 6 is the plateau rule in action: a fix
+moved the worst region from the shoulder to the top of the head, so I reverted it and found a fix
+that didn't trade one region for another. The biggest jump (round 4) came from replacing judgement with
+measurement: printing the reference's colour classes along a few pixel rows beside the build's showed
+exactly which shape was in the wrong place.
+
+**Token cost** (from Claude Code's transcript, Opus 5.5):
+
+| | model calls | output tokens | input tokens processed | of which cache reads | wall time |
+|---|---|---|---|---|---|
+| first poster | 25 | 46k | 7.0M | 6.7M (95%) | 16 min |
+| second pass (incl. building the scorer) | 29 | 40k | 7.7M | 7.6M (98%) | 11 min |
+
+Almost all of it is the conversation being re-read on every call (cached context), not new work: each
+round is a build plus one or two image reads on top of a long context. Two practical consequences:
+images and long JSON outputs are the expensive things to put in context, so the scorer prints one line
+and the heatmap is read only when needed; and a fresh session (or a subagent) per design pass would be
+far cheaper than one long conversation, which argues for the job folder holding all the state.
