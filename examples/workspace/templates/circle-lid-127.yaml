@@ -1,0 +1,54 @@
+# Circular lid label, 127 mm (5") diameter, centred stack with a call to action under a brand bar.
+# Derived from a real job (a pop-up craft bin lid). Geometry is tuned for this diameter.
+#
+# Swatch roles the brand must alias: Primary, Accent1, Accent2, Accent3, Accent4, Muted, Paper, Tint
+# Styles the brand must define: title, subtitle, tagline, bullet, body, url, small, cta, prize, cta_sub, fine
+# Logos the brand must define: primary
+name: Circle lid 127 mm
+slots:
+  title: Product name (one line at 23pt)
+  subtitle: Size or key spec, e.g. '6" × 6"'
+  tagline: Short line under the subtitle
+  features: Exactly three short bullet lines
+  body: Two lines of description
+  url: Website
+  legal: Up to three lines (age/origin, copyright, address)
+  cta: "{ headline, prize, instruction, fine, qr }  — qr is the URL encoded in the QR code"
+  partner: "(optional) { src, page, colors } vector partner logo, shown left of the CTA"
+
+trim: { shape: circle, diameter: 127 }
+
+elements:
+  - { id: bg, type: rect, bleed: true, fill: Paper }
+  - { id: swoosh, type: ellipse, layer: Background, cx: 128, cy: 104, size: 168, fill: Tint }
+
+  - { id: logo, logo: primary, x: center, y: 10.5, w: 40 }
+  - { id: title, type: text, style: title, text: "{{title}}", x: center, y: 19.9, w: 100 }
+
+  - { id: size, type: text, style: subtitle, text: "{{subtitle}}", x: center, y: 32.0, w: 60 }
+  - { id: tagline, type: text, style: tagline, text: "{{tagline}}", x: center, y: 40.8, w: 60 }
+
+  - { id: check1, type: check, x: 43.0, y: 49.3, w: 4, h: 3.2, stroke: { color: Accent1, width: 1.8 } }
+  - { id: bullet1, type: text, style: bullet, text: "{{features.0}}", x: 49.0, y: 48.8, w: 42 }
+  - { id: check2, type: check, x: 43.0, y: 55.3, w: 4, h: 3.2, stroke: { color: Accent2, width: 1.8 } }
+  - { id: bullet2, type: text, style: bullet, text: "{{features.1}}", x: 49.0, y: 54.8, w: 42 }
+  - { id: check3, type: check, x: 43.0, y: 61.3, w: 4, h: 3.2, stroke: { color: Accent3, width: 1.8 } }
+  - { id: bullet3, type: text, style: bullet, text: "{{features.2}}", x: 49.0, y: 60.8, w: 42 }
+
+  - { id: body, type: text, style: body, text: "{{body}}", x: center, y: 69.5, w: 96 }
+  - { id: url, type: text, style: url, text: "{{url}}", x: center, y: 79.6, w: 60 }
+  - { id: legal, type: text, style: small, text: "{{legal}}", x: center, y: 83.1, w: 90 }
+
+  - { id: bar1, type: rect, x: 17.0, y: 93.2, w: 18.6, h: 1.6, fill: Primary }
+  - { id: bar2, type: rect, x: 35.6, y: 93.2, w: 18.6, h: 1.6, fill: Accent1 }
+  - { id: bar3, type: rect, x: 54.2, y: 93.2, w: 18.6, h: 1.6, fill: Accent3 }
+  - { id: bar4, type: rect, x: 72.8, y: 93.2, w: 18.6, h: 1.6, fill: Accent2 }
+  - { id: bar5, type: rect, x: 91.4, y: 93.2, w: 18.6, h: 1.6, fill: Accent4 }
+
+  - { id: partner_logo, type: vector, optional: true, src: "{{partner.src}}", page: "{{partner.page}}",
+      colors: "{{partner.colors}}", cx: 36.0, cy: 106.8, w: 17 }
+  - { id: cta, type: text, style: cta, text: "{{cta.headline}}", cx: 64.5, y: 97.6, w: 36 }
+  - { id: cta_prize, type: text, style: prize, text: "{{cta.prize}}", cx: 64.5, y: 103.0, w: 36 }
+  - { id: cta_sub, type: text, style: cta_sub, text: "{{cta.instruction}}", cx: 64.5, y: 110.6, w: 36 }
+  - { id: cta_fine, type: text, style: fine, text: "{{cta.fine}}", cx: 64.5, y: 114.0, w: 36 }
+  - { id: qr, type: qr, data: "{{cta.qr}}", ecc: M, size: 16, backing: false, cx: 89.0, y: 98.0 }

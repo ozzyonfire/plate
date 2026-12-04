@@ -1,0 +1,15 @@
+# Regression fixture: vector UPC-A + QR must build, map to 100K, and scan.
+job: TEST-CODES
+title: plate codes fixture
+trim: { shape: rect, width: 80, height: 50 }
+bleed: 3
+safe: 3
+swatches:
+  Beige: { cmyk: [3, 7, 9, 0] }
+styles:
+  t: { font: Montserrat Regular, size: 7 }
+elements:
+  - { id: bg, type: rect, bleed: true, fill: Beige }
+  - { id: upc, type: upca, value: "012345678905", magnification: 0.8, x: 5, y: 8 }
+  - { id: qr, type: qr, data: "https://example.com", size: 18, x: 50, y: 8 }
+  - { id: cap, type: text, style: t, text: "fixture", x: 50, y: 30, w: 25 }

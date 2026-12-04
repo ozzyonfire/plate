@@ -1,0 +1,21 @@
+{
+  "name": "plate",
+  "version": "0.1.0",
+  "description": "Print design as code: describe packaging, labels and other print work in yaml, compile to PDF/X-4 through Scribus, and preflight with stable diagnostics an agent can fix.",
+  "author": {
+    "name": "ozzyonfire",
+    "url": "https://github.com/ozzyonfire"
+  },
+  "repository": "https://github.com/ozzyonfire/plate",
+  "license": "MIT",
+  "keywords": [
+    "print",
+    "packaging",
+    "design",
+    "pdf-x",
+    "cmyk",
+    "scribus",
+    "labels",
+    "prepress"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "name": "plate",
+  "description": "plate: print design as code (yaml -> Scribus -> PDF/X-4) for agents.",
+  "owner": {
+    "name": "ozzyonfire"
+  },
+  "plugins": [
+    {
+      "name": "plate",
+      "source": "./",
+      "description": "Print design as code: yaml -> Scribus -> PDF/X-4, with preflight."
+    }
+  ]
+}

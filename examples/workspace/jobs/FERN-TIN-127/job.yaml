@@ -1,0 +1,32 @@
+# FERN-TIN-127: lid label for a washi tape tin (demo job; fictional brand).
+# Inherits printers/iso-coated-v2 -> brands/fernleaf -> templates/circle-lid-127.
+
+job: FERN-TIN-127
+title: FERN-TIN-127 | Washi Tape Tin lid label
+brand: fernleaf
+template: circle-lid-127
+
+content:
+  title: Washi Tape Tin
+  subtitle: 5 rolls
+  tagline: Little tins, big stories.
+  features: [Acid-free rice paper, Tears cleanly by hand, Reusable keepsake tin]
+  body: >-
+    Five hand-picked patterns for journals, gift wrap and quick fixes, packed in a
+    tin that keeps your tape dust-free long after the last roll.
+  url: www.fernleaf.example
+  legal: "Made in Japan\n©2026 Fernleaf Paper Co. All rights reserved."
+  cta:
+    headline: Join the club!
+    prize: "10% off your\nnext order"
+    instruction: Scan to sign up.
+    fine: "Details at\nfernleaf.example/club"
+    qr: https://fernleaf.example/club
+
+# No partner logo here, so the template's optional partner_logo drops out; re-centre the CTA text.
+patch:
+  logo:      { w: 28, y: 9.0 }   # Fernleaf's logo is taller than the template's default; 40 mm hit the title
+  cta:       { cx: 54 }
+  cta_prize: { cx: 54 }
+  cta_sub:   { cx: 54 }
+  cta_fine:  { cx: 54 }

@@ -1,0 +1,87 @@
+---
+name: plate
+description: Design and produce print-ready artwork (packaging, labels, stickers, cards, flyers, signage) as code with the plate CLI. A yaml file compiles through Scribus to a PDF/X-4 press file with CMYK, bleed, crop marks and a dieline, then preflight returns stable error codes. Use when asked to design, lay out, edit, proof or export anything that will be printed; when working in a folder with a plate.yaml or job.yaml; or when matching brand colours to CMYK, making a QR code or barcode for print, or preparing files for a printer or manufacturer.
+---
+
+# plate: print design as code
+
+You design by editing **one yaml file per job** and compiling it. Never draw in a GUI, never hand-edit
+outputs, and never judge a change without looking at the proof.
+
+## Setup (once per machine)
+
+```sh
+uv tool install git+https://github.com/ozzyonfire/plate   # or: pipx install git+https://github.com/ozzyonfire/plate
+plate doctor                  # checks Scribus 1.6, Ghostscript, poppler, qpdf, zbar, ICC; prints fixes
+```
+
+If `doctor` reports something missing, tell the user the exact install command it prints. Don't work
+around a missing engine.
+
+## The loop (every change)
+
+1. Edit `job.yaml` (or the brand/template it inherits from, if the change belongs there).
+2. `plate verify <job-dir>`. It builds and preflights, prints JSON and exits 1 on any `E-*` error.
+3. Fix every `E-*`. Each diagnostic names the `item` and usually has a `hint`.
+   See [references/diagnostics.md](references/diagnostics.md).
+4. **Look at `out/proof.png`** (open/read the image). For detail: `plate render <job> --zoom x,y,w,h`.
+   Checks can't see balance, crowding, awkward line breaks or text on busy images. You can.
+5. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
+6. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
+
+Use `plate measure <job> <idA> <idB>` for gaps/alignment and `plate tree <job>` for every frame and ink box.
+Report numbers ("gap 2.0 mm", "QR scans as …") rather than impressions.
+
+## Workspaces: start from what exists
+
+Look for a `plate.yaml` above the job. If there is one, jobs inherit:
+
+```
+printers/<p>.yaml  ->  brands/<b>/brand.yaml  ->  templates/<t>.yaml  ->  jobs/<JOB>/job.yaml
+```
+
+- New job: `plate new jobs/<SKU> --brand <b> --template <t>`, then fill `content:`.
+- Change a template element for one job: `patch: { <id>: {...} }`, `remove: [<id>]`, `add: [...]`.
+  Don't copy the whole template.
+- Brand-wide changes (a colour, a font size) go in the brand kit, not in each job.
+- `plate compose <job>` prints exactly what will be built after inheritance. Check it when unsure.
+- No workspace yet and the user has more than one job or brand: `plate init`, then build a brand kit.
+  See [references/workspace.md](references/workspace.md).
+
+Full yaml reference: [references/yaml.md](references/yaml.md).
+
+## Hard rules
+
+- **CMYK only.** Swatches are `cmyk: [c,m,y,k]` (0-100). When a colour comes from screen design
+  (hex/sRGB), run `plate match '#hex'`, use the `best` value, and keep the source as `ref:` so drift is
+  checked. Bright magentas, purples and greens can't be printed exactly; record the accepted limit
+  with `tolerance:`. See [references/color.md](references/color.md).
+- **Never invent facts that will be printed**: UPC/EAN numbers, URLs, prices, legal text, addresses,
+  certifications. Use `type: placeholder` (or clearly marked placeholder copy) and list what's needed.
+- **Real assets only.** Vector logos (.ai/.pdf/.svg) over raster; photos at 300 ppi at final size.
+  AI-generated images are reference only (`plate compare <job> ref.png`) and never placed as artwork.
+- **Never draw dielines, safe zones or crop marks.** plate generates them from `trim`.
+- **Never hand-edit `out/`.** The yaml is the source; outputs are rebuilt every run.
+- Keep text well inside the safe zone visually: on round labels ~7 mm from the cut reads right even
+  though the technical minimum is 3 mm.
+
+## Working with people
+
+- **Meetings and feedback:** write the notes to the job's `notes.md` first and don't change the design
+  while decisions are still "proposed". Implement once they're decided, then snapshot.
+- **Approval rounds:** placeholders are fine, but list every placeholder in your reply.
+- **Explain colour once, plainly**, the first time it comes up: the press has four inks, so every
+  screen colour is converted; plate picks the closest printable mix and shows it in a soft proof.
+- **Files for printers/manufacturers:** send the press PDF (`out/<JOB>.pdf`, PDF/X-4). For a logo,
+  send the original vector file and name the artboard, or extract one page as PDF:
+  `qpdf --empty --pages logo.ai 12 -- logo-white.pdf`. White artwork looks blank on white, so say so.
+
+## Gotchas
+
+- Shell aliases can shadow tools (`gs` → git). If a command acts strangely, use the full path
+  (`command -v gs`, `/opt/homebrew/bin/gs`).
+- Previews must be soft proofs (plate's own renders). `pdftoppm` misrepresents CMYK colour badly.
+- Scribus can't use variable fonts. Put static instances in the brand's `fonts/` folder and check names
+  with `plate fonts <query>`.
+- Cloud-synced files (Google Drive, iCloud) may be online-only and unreadable until made available
+  offline.

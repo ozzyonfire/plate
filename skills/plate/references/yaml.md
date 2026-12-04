@@ -1,0 +1,62 @@
+# job.yaml reference
+
+Lengths are numbers in mm, or strings like `"9pt"`, `"0.5in"`, `"1cm"`. Type sizes are numbers in points.
+The origin is the top-left of the **trim** box. Elements paint in order: later ones sit on top.
+
+```yaml
+job: SKU-CODE                    # output file names (defaults to the folder name)
+title: ...                       # PDF title (required by PDF/X)
+trim: { shape: circle, diameter: 127 }          # or { shape: rect, width: 152.4, height: 152.4, radius: 3 }
+bleed: 3
+safe: 3
+output: { profile: "ISO Coated v2 300% (basICColor)", tac: 300, crop_marks: true,
+          min_text_pt: 6, min_ppi: 300, min_clearance: 0.5 }
+swatches:                        # CMYK 0-100 only. RGB swatches are an error.
+  Forest: { cmyk: [80, 20, 90, 30] }
+  PMS 3125: { cmyk: [80, 0, 20, 0], spot: true }
+  Berry: { cmyk: [3, 99, 0, 0], ref: [235, 12, 140], tolerance: 5 }  # ref = source sRGB; warns if ΔE > tolerance (3)
+swatch_aliases: { Primary: Forest }               # roles used by shared templates (usually set by the brand)
+styles:                          # paragraph + character style in one
+  body: { font: Montserrat Regular, size: 7.5, leading: 9, color: Black,
+          align: left|center|right|justify, tracking: 0, space_before: 0, space_after: 0 }
+elements:
+  - { id: t1, type: text, style: body, text: "Para one\nPara two with {bold|inline style}", x: 10, y: 10, w: 50 }
+      # h is optional: "auto" (grow to fit) by default. A fixed h can overflow -> E-TEXT-OVERFLOW.
+  - { id: i1, type: image, src: assets/x.jpg, x: 10, y: 30, w: 40 }          # no h = natural aspect
+  - { id: i2, type: image, src: assets/y.jpg, x: 10, y: 30, w: 40, h: 30,
+      fit: cover, focus: [0.5, 0.4], zoom: 1.2, shape: ellipse, stroke: { color: White, width: 2 } }
+  - { id: v1, type: vector, src: "assets/logo.ai", page: 4, x: center, y: 9, w: 44,   # .svg, or .ai/.pdf + artboard
+      colors: { "#0c9da6": Forest, "#f49127": Primary } }  # every non-black/white colour must map to a swatch
+  - { id: v2, logo: primary, x: center, y: 9, w: 44 }     # brand logo by name (src/page/colors from the brand)
+  - { id: upc, type: upca, value: "01234567890", magnification: 0.8, x: center, y: 98 }  # 11/12 digits; also ean13
+  - { id: qr, type: qr, data: "https://…", size: 15, ecc: M, x: 80, y: 98 }   # backing: false = no white square
+  - { id: r1, type: rect, x: 0, y: 0, w: 10, h: 10, fill: Forest, radius: 2, stroke: { color: Black, width: 0.5 } }
+  - { id: e1, type: ellipse, cx: 50, cy: 50, size: 20, fill: White }
+  - { id: l1, type: line, points: [x1, y1, x2, y2], stroke: { color: Black, width: 0.5 } }
+  - { id: c1, type: check, x: 10, y: 50, w: 4, h: 3.4, stroke: { color: Primary, width: 2 } }
+  - { id: bg, type: rect, bleed: true, fill: Paper }        # full-bleed background (Background layer)
+  - { id: bc, type: placeholder, kind: upca, magnification: 0.8, x: center, y: 100 }  # real GS1 size, flagged
+  - { id: ph, type: placeholder, kind: qr, x: 80, y: 98, w: 15, h: 15, label: "QR" }
+```
+
+- Positioning: `x`/`y`, `cx`/`cy` (centre), `x: center` / `y: center`, `size` (sets w = h).
+- `layer:` Background | Content (default). Full-bleed items go on Background automatically.
+- Intentional overlaps: `allow_overlap: [otherId]` on the element.
+- Built-in colours: `Black` (100K), `White`, `None`, `Registration`.
+- Inline styles in text: `{stylename|text}`.
+- A `src` starting with `brand:` resolves inside the brand kit folder.
+
+## Inheritance keys (in a workspace)
+
+```yaml
+brand: acme                # brands/acme/brand.yaml
+printer: iso-coated-v2     # printers/iso-coated-v2.yaml (defaults from plate.yaml)
+template: circle-lid-127   # templates/circle-lid-127.yaml
+content: { title: ..., features: [a, b, c], cta: { qr: "https://…" } }   # fills {{slots}}
+patch:   { title: { y: 21 } }          # merge into a template element by id
+remove:  [partner_logo]                # drop template elements
+add:     [{ id: badge, type: ellipse, ..., after: title }]   # insert (default: on top)
+```
+
+Merge order: printer → brand → template → job. Dicts merge, lists replace. A job-level `elements:`
+replaces the template's elements entirely. `plate compose <job>` prints the result.
