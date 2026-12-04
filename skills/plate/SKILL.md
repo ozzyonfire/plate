@@ -28,8 +28,17 @@ around a missing engine.
    crowding, rhythm) next to zoomed tiles of every warning and reference region (edges, joins,
    slivers). Add your own zooms with `--zoom "x,y,w,h;..."`. A full-page image hides millimetre defects
    and a zoom hides composition, so read both. Checks can't judge balance or awkward line breaks. You can.
-5. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
-6. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
+5. **At milestones** (before a snapshot or a handover), run a coverage scan: `plate look <job> --tiles`
+   cuts the whole page into overlapping 100 mm tiles at 0.2 mm/px, packed six to a contact sheet, and
+   writes `out/tiles/coverage.json`. Checks only find defect types someone thought of; the scan finds
+   the rest. Report the cells you checked, not "looks fine".
+   If you can run a subagent, give it the scan: it reads the sheets in a fresh context and returns
+   only findings (cell, mm position, what), which keeps image-heavy reading out of the main
+   conversation. Make it read-only, and verify that by fingerprinting the job before and after.
+   **Verify every finding** at high zoom (`plate look --zoom`) or by measuring before fixing it. In
+   testing, 14 of 17 findings were real, one was wrong, and one was faithful to the reference.
+6. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
+7. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
 
 ## Rebuilding from a reference image: measure, don't eyeball
 
@@ -60,6 +69,11 @@ so near misses become visible lines on press. `verify` reports these as `W-SLIVE
   points on it exactly, don't eyeball two edges that are "nearly" collinear.
 - Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element. Codes, brand
   logos and placed .ai/.pdf/.eps artwork are never sliver-checked.
+- Watch curves that *almost* touch a straight edge (a circle on a baseline, an arc near a corner):
+  they leave thin wedges. Make the contact clear, either overlapping by ~0.5 mm or a deliberate gap.
+- Scale `output.min_feature` with viewing distance: 0.6 mm for labels, ~1 mm for posters.
+- A finding that is truly intended (a sharp point in the reference) goes in `accepted:` with a reason.
+  Never accept to make a warning go away; fix it if you can.
 
 ## When to stop
 

@@ -53,6 +53,9 @@ elements:
 - `layer:` Background | Content (default). Full-bleed items go on Background automatically.
 - Intentional overlaps: `allow_overlap: [otherId]` on the element.
 - Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element skips `W-SLIVER`.
+- Findings a person looked at and decided are intended, at job level:
+  `accepted: [{ code: W-SLIVER, box: [x, y, w, h], reason: "sharp point, as designed" }]` (or `item:`
+  instead of `box:`). They become `I-ACCEPTED` with the reason. A reason is required; `E-*` can't be accepted.
 - Built-in colours: `Black` (100K), `White`, `None`, `Registration`.
 - Inline styles in text: `{stylename|text}`.
 - A `src` starting with `brand:` resolves inside the brand kit folder.

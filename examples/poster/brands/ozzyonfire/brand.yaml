@@ -9,7 +9,7 @@ swatches:
   Ink:    { cmyk: [50, 40, 40, 100] }                                # rich black for big areas (TAC 230)
 swatch_aliases: { Primary: Red, Accent1: Yellow, Accent2: Blue, Paper: Cream, Muted: Ink }
 styles:
-  display:  { font: Futura Bold, size: 160, leading: 160, tracking: -80, color: Ink }   # sized to the reference: 895 px wide, ~110 px caps
+  display:  { font: Futura Bold, size: 148.5, leading: 160, tracking: -25, color: Ink }   # same 895 px width as the reference; -80 tracking made Z/Z/Y touch
   bar:      { font: Avenir Next Bold, size: 56, leading: 60, color: Cream }
   lede:     { font: Avenir Next Bold, size: 63, leading: 73, color: Ink }
   motto:    { font: Avenir Next Bold, size: 54, leading: 58, color: Ink }

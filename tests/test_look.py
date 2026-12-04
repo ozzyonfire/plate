@@ -75,3 +75,29 @@ def test_no_sliver_when_shapes_meet_or_overlap():
 
 def test_excluded_boxes_are_ignored():
     assert find_slivers(_cmyk_raster(3), 0, 0, 254, [30, 20], SW, exclude_mm=[[13, 0, 3, 20]]) == []
+
+
+def test_tile_grid_covers_the_page_with_overlap():
+    from plate.look import tile_grid
+    (nx, ny), cells = tile_grid([420, 594], 100, 0.1)
+    assert (nx, ny) == (5, 7) and len(cells) == 35
+    xs = sorted({c[1][0] for c in cells})
+    assert xs[0] == 0 and abs(xs[-1] + 100 - 420) < 0.2              # reaches both edges
+    assert all(b - a <= 90.01 for a, b in zip(xs, xs[1:]))           # >= 10 % overlap
+    (nx, ny), cells = tile_grid([80, 60], 100, 0.1)                  # page smaller than a tile
+    assert (nx, ny) == (1, 1) and cells[0][1] == [0, 0, 80, 60]
+
+
+def test_accepted_findings_need_a_reason_and_stay_visible():
+    import pytest
+    from plate.cli import SpecError, _accepted_spec, apply_accepted
+    acc = _accepted_spec({"accepted": [{"code": "W-SLIVER", "box": [10, 10, 10, 10], "reason": "sharp point, as designed"}]})
+    d = [{"code": "W-SLIVER", "severity": "warning", "message": "4 mm sliver.", "box_mm": [12, 12, 3, 2]},
+         {"code": "W-SLIVER", "severity": "warning", "message": "elsewhere.", "box_mm": [50, 50, 3, 2]}]
+    out = apply_accepted(d, acc)
+    assert out[0]["code"] == "I-ACCEPTED" and "sharp point" in out[0]["message"]
+    assert out[1]["code"] == "W-SLIVER"                                  # outside the box: still a warning
+    with pytest.raises(SpecError):
+        _accepted_spec({"accepted": [{"code": "W-SLIVER", "box": [0, 0, 1, 1]}]})          # no reason
+    with pytest.raises(SpecError):
+        _accepted_spec({"accepted": [{"code": "E-SAFE-ZONE", "reason": "nah"}]})           # errors can't be

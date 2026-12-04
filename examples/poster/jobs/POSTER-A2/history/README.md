@@ -2,3 +2,4 @@
 - v2 (2026-12-04): second pass: portrait, people, arch; reference score 92/75
 - v3 (2026-12-04): third pass: portrait measured with plate trace; face 97% area, 86% outlines
 - v4 (2026-12-04): fourth pass: construction points, no slivers
+- v5 (2026-12-04): tile scan pass: subagent findings fixed, path offset bug, accepted findings

@@ -426,3 +426,77 @@ def look_sheet(proof_png, page_mm, spots, out_png, overview_h=900, tile=360, zoo
         sheet.paste(t, (ov.width + 10 + (n % cols) * (tile + 6), (n // cols) * (tile + 6)))
     sheet.save(out_png)
     return out_png
+
+
+# ------------------------------------------------------------------ tiles: a systematic coverage scan
+
+def tile_grid(page_mm, tile_mm=100.0, overlap=0.1):
+    """Square tiles covering the page edge to edge, spaced evenly with at least `overlap` between
+    neighbours. Returns ((nx, ny), [((i, j), [x, y, w, h]), ...]) in mm."""
+    W, H = page_mm
+    step = tile_mm * (1 - overlap)
+    nx = max(1, int(np.ceil((W - tile_mm) / step - 1e-9)) + 1) if W > tile_mm else 1
+    ny = max(1, int(np.ceil((H - tile_mm) / step - 1e-9)) + 1) if H > tile_mm else 1
+    sx = (W - tile_mm) / (nx - 1) if nx > 1 else 0
+    sy = (H - tile_mm) / (ny - 1) if ny > 1 else 0
+    w, h = min(tile_mm, W), min(tile_mm, H)
+    return (nx, ny), [((i, j), [round(i * sx, 1), round(j * sy, 1), round(w, 1), round(h, 1)])
+                      for j in range(ny) for i in range(nx)]
+
+
+def tile_scan(proof_pdf, page_mm, out_dir, mm_per_px=0.2, tile_mm=100.0, overlap=0.1, per_sheet=6,
+              min_edges=0.002):
+    """Cover the whole trim with overlapping square tiles at a fixed detail level (`mm_per_px`), skip
+    tiles with almost no edges (flat colour), and pack the rest into numbered contact sheets.
+    Writes out_dir/sheet-N.png and out_dir/coverage.json (every cell: checked or skipped, and why)."""
+    from .cli import render_png
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for f in out_dir.glob("sheet-*.png"):
+        f.unlink()
+    dpi = 25.4 / mm_per_px
+    png = render_png(proof_pdf, out_dir / "page.png", round(dpi), trim_only=True)
+    im = Image.open(png).convert("RGB")
+    ppm = im.width / page_mm[0]
+    g = np.asarray(im.convert("L")).astype(float)
+    edges = (np.abs(np.diff(g, axis=0, prepend=g[:1])) > 40) | (np.abs(np.diff(g, axis=1, prepend=g[:, :1])) > 40)
+    (nx, ny), grid = tile_grid(page_mm, tile_mm, overlap)
+    cells, todo = [], []
+    for (i, j), (x, y, w, h) in grid:
+        box = (round(x * ppm), round(y * ppm), round((x + w) * ppm), round((y + h) * ppm))
+        dens = float(edges[box[1]:box[3], box[0]:box[2]].mean())
+        cell = {"cell": f"{'ABCDEFGHIJKLMNOP'[i]}{j + 1}", "box_mm": [x, y, round(w, 1), round(h, 1)],
+                "edge_density": round(dens, 4)}
+        if dens < min_edges:
+            cell["status"] = "skipped: flat colour"
+        else:
+            cell["status"] = "to check"
+            todo.append((cell, im.crop(box)))
+        cells.append(cell)
+    todo.sort(key=lambda t: -t[0]["edge_density"])   # busiest first
+    side = round(tile_mm / mm_per_px)
+    cols = 3
+    sheets = []
+    for n in range(0, len(todo), per_sheet):
+        batch = todo[n:n + per_sheet]
+        rows = (len(batch) + cols - 1) // cols
+        sheet = Image.new("RGB", (cols * (side + 8), rows * (side + 26)), "white")
+        d = ImageDraw.Draw(sheet)
+        for k, (cell, t) in enumerate(batch):
+            ox, oy = (k % cols) * (side + 8), (k // cols) * (side + 26)
+            d.text((ox + 2, oy + 4), f'{cell["cell"]}  x {cell["box_mm"][0]}-{cell["box_mm"][0] + cell["box_mm"][2]:.0f}'
+                                     f'  y {cell["box_mm"][1]}-{cell["box_mm"][1] + cell["box_mm"][3]:.0f} mm', fill=(0, 0, 0))
+            sheet.paste(t.resize((side, side), Image.LANCZOS), (ox, oy + 22))
+            # 10 mm tick marks along the top and left edge, so positions can be read off the tile
+            for m in range(0, int(tile_mm) + 1, 10):
+                p = m / mm_per_px
+                d.line([(ox + p, oy + 18), (ox + p, oy + 22)], fill=(236, 0, 140))
+                d.line([(ox - 0, oy + 22 + p), (ox + 4, oy + 22 + p)], fill=(236, 0, 140))
+            cell["sheet"] = len(sheets) + 1
+        path = out_dir / f"sheet-{len(sheets) + 1}.png"
+        sheet.save(path)
+        sheets.append(str(path))
+    cov = {"mm_per_px": mm_per_px, "tile_mm": tile_mm, "overlap": overlap, "grid": [nx, ny],
+           "sheets": sheets, "cells": cells}
+    (out_dir / "coverage.json").write_text(json.dumps(cov, indent=1))
+    return cov

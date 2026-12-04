@@ -7,6 +7,7 @@
     plate measure <job> <a> <b>         gaps / alignment between two items (ink + frame)
     plate compare <job> [ref.png] [--zoom x,y,w,h]  side by side + score; --zoom scores one area per colour
     plate look    <job> [--zoom "x,y,w,h;..."]   whole page + zoomed tiles of every warning and region
+    plate look    <job> --tiles [--tile-mm 100 --mm-per-px 0.2]   coverage scan: every part of the page
     plate trace   <job|ref.png> [--box x,y,w,h] [--units px|mm]   reference -> per-colour outlines (measure)
     plate preview <asset.svg> [--job <job>|--ref ref.png]   one SVG in ~1 s, over the reference, scored
     plate fonts   [query]               exact font names Scribus can use
@@ -476,6 +477,7 @@ def resolve(yml, root, out):
         "layers": LAYERS, "nonprinting_layers": NONPRINTING, "out": str(out),
         "images": images_meta,
         "reference": _reference_spec(j, root),
+        "accepted": _accepted_spec(j),
     }
     return resolved, errs
 
@@ -518,11 +520,54 @@ def path_item(e, eid, base, color, stroke, out):
                   f'stroke-linecap="{st["cap"]}"', f'stroke-linejoin="{st["join"]}"']
         cmap[PATH_STROKE] = st["color"]
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.4f}mm" height="{h:.4f}mm" '
-           f'viewBox="{x0:.4f} {y0:.4f} {w:.4f} {h:.4f}">\n<path d="{p.d()}" {" ".join(attrs)}/>\n</svg>\n')
+           f'viewBox="{x0:.4f} {y0:.4f} {w:.4f} {h:.4f}">\n'
+           # Invisible frame: Scribus positions an imported SVG by its drawn geometry and ignores the
+           # viewBox, so without this a stroked path lands 2 x stroke width up and left of its data.
+           f'<rect x="{x0:.4f}" y="{y0:.4f}" width="{w:.4f}" height="{h:.4f}" fill="none"/>\n'
+           f'<path d="{p.d()}" {" ".join(attrs)}/>\n</svg>\n')
     f = out / ".plate" / f"path_{eid}.svg"
     f.write_text(svg)
     return {**base, "type": "vector", "file": str(f), "native": True, "x": x0, "y": y0, "w": w, "h": h,
             "colors": {"#000000": "Black", "#ffffff": "White", **cmap}}
+
+
+def _accepted_spec(j):
+    """`accepted: [{code: W-SLIVER, box: [x,y,w,h], reason: "..."}]`: findings a person has looked at
+    and decided are intended. A reason is required; errors (E-*) can't be accepted."""
+    out = []
+    for n, a in enumerate(j.get("accepted") or []):
+        if not isinstance(a, dict) or not a.get("code") or not str(a.get("reason", "")).strip():
+            raise SpecError(f"accepted[{n}]: needs code and a reason")
+        if str(a["code"]).startswith("E-"):
+            raise SpecError(f"accepted[{n}]: errors can't be accepted ({a['code']}); fix them")
+        box = a.get("box")
+        if box is not None and len(box) != 4:
+            raise SpecError(f"accepted[{n}]: box must be [x, y, w, h] in mm")
+        out.append({"code": a["code"], "box": [mm(v) for v in box] if box else None, "reason": str(a["reason"]).strip(),
+                    "item": a.get("item")})
+    return out
+
+
+def apply_accepted(diags, accepted):
+    """Turn matching warnings into I-ACCEPTED (reason kept), so they stay visible but don't block."""
+    def inside(b, a):   # finding box b within accepted box a (with 1 mm grace)
+        return (b[0] >= a[0] - 1 and b[1] >= a[1] - 1 and b[0] + b[2] <= a[0] + a[2] + 1
+                and b[1] + b[3] <= a[1] + a[3] + 1)
+    for d in diags:
+        if d["severity"] != "warning":
+            continue
+        for a in accepted:
+            if a["code"] != d["code"]:
+                continue
+            if a["item"] and a["item"] != d.get("item"):
+                continue
+            if a["box"] and not (d.get("box_mm") and inside(d["box_mm"], a["box"])):
+                continue
+            d["accepted_from"] = d["code"]
+            d["code"], d["severity"] = "I-ACCEPTED", "info"
+            d["message"] = f'{d["message"]} Accepted: {a["reason"]}'
+            break
+    return diags
 
 
 def _reference_spec(j, root):
@@ -1009,6 +1054,7 @@ def cmd_build(job, verify=False):
             "safe_mm": R["safe_mm"], "items": [i for i in build["items"] if not i["id"].startswith("__")],
             "images": R["images"]}
     (out / ".plate" / "tree.json").write_text(json.dumps(tree, indent=1))
+    diags = apply_accepted(diags, R.get("accepted") or [])
     errors = [d for d in diags if d["severity"] == "error"]
     rep = {"ok": not errors, "job": R["job"],
            "files": {"press_pdf": str(out / f"{R['job']}.pdf"), "sla": str(out / f"{R['job']}.sla"),
@@ -1046,10 +1092,18 @@ def sliver_diags(R, out, dpi=254):
              "box_mm": s["box_mm"]} for s in sl]
 
 
-def cmd_sheet(job, extra=None):
-    """plate look <job>: whole page + zoomed tiles of every warning box and reference region."""
-    from .look import look_sheet
+def cmd_sheet(job, extra=None, tiles=None):
+    """plate look <job>: whole page + zoomed tiles of every warning box and reference region.
+    --tiles: systematic scan instead: overlapping tiles over the whole page, on contact sheets."""
+    from .look import look_sheet, tile_scan
     yml, root, out = job_paths(job)
+    if tiles is not None:
+        tree = json.loads((out / ".plate" / "tree.json").read_text())
+        cov = tile_scan(out / ".plate" / "proof.pdf", tree["trim_mm"], out / "tiles", **tiles)
+        todo = sum(c["status"] == "to check" for c in cov["cells"])
+        print(json.dumps({"sheets": cov["sheets"], "grid": cov["grid"], "to_check": todo,
+                          "skipped": len(cov["cells"]) - todo, "coverage": str(out / "tiles" / "coverage.json")}, indent=1))
+        return 0
     rep = json.loads((out / "report.json").read_text())
     tree = json.loads((out / ".plate" / "tree.json").read_text())
     proof = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "look.png", 200, trim_only=True)
@@ -1209,8 +1263,12 @@ def main(argv=None):
     i = 0
     while i < len(rest):
         if rest[i].startswith("--"):
-            opts[rest[i][2:]] = rest[i + 1]
-            i += 2
+            if i + 1 < len(rest) and not rest[i + 1].startswith("--"):
+                opts[rest[i][2:]] = rest[i + 1]
+                i += 2
+            else:                       # bare flag, e.g. --tiles
+                opts[rest[i][2:]] = "1"
+                i += 1
         else:
             pos.append(rest[i])
             i += 1
@@ -1230,7 +1288,10 @@ def main(argv=None):
         return cmd_compare(pos[0], pos[1] if len(pos) > 1 else None, zoom)
     if cmd == "look":
         zooms = [[float(v) for v in z.split(",")] for z in opts["zoom"].split(";")] if "zoom" in opts else None
-        return cmd_sheet(pos[0], zooms)
+        tiles = None
+        if "tiles" in opts:
+            tiles = {k.replace("-", "_"): float(opts[k]) for k in ("mm-per-px", "tile-mm", "overlap") if k in opts}
+        return cmd_sheet(pos[0], zooms, tiles)
     if cmd in ("trace", "preview"):
         return cmd_look(cmd, pos, opts)
     if cmd == "match":

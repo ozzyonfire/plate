@@ -366,3 +366,54 @@ pairs that are nearly, but not exactly, collinear. That's the natural next "cons
 with named points in the yaml itself (`points: { P: [85, 616] }`, `d: "M $P L …"`).
 
 **Tokens:** 20 calls, 33k output, 4.5M processed (98% cache reads), 8 minutes.
+
+### Fifth pass: a tile scan, done by a subagent
+
+The user asked whether we sweep the page in square tiles. We didn't: we looked at the whole page and at
+zooms that some check pointed to, which only finds the defect types a check already knows about.
+
+**`plate look --tiles`** cuts the trim into overlapping squares at a fixed detail level (100 mm tiles at
+0.2 mm/px, 10 % overlap: 35 tiles on the A2 poster), skips flat-colour tiles, packs six per contact sheet
+with grid labels, mm ranges and 10 mm ticks, and writes `coverage.json`. It takes about a second.
+
+**The experiment:** the scan was handed to a subagent in a fresh context (Claude Code's read-only
+Explore agent), so the six images never entered the main conversation. The user's worry was that a
+subagent might change other parts of the document. So instead of trusting the instruction, we
+fingerprinted the repo before and after (git status plus a hash of every file). Result: unchanged. The
+subagent made exactly six Read calls and nothing else. As a control, I read one sheet myself and wrote
+my notes down before the subagent reported.
+
+**What it found** (17 findings, every one checked at high zoom before fixing):
+
+| | |
+|---|---|
+| real, fixed | 14: a yellow strip down the page edge, rules running past or stopping short of the lines they meet, a 1.4 mm step between blocks, two red elements not sharing a bottom edge, title letters touching ("OZZY"), a compass arc poking through its legs, a near-tangent rule, the server icon's seams, a tight 0.7 mm gutter, and the cloud off-centre in its arch |
+| real, and my own regression | the "overlap, don't butt" fix from the last pass poked 1.6 mm out below the portrait; at 1.6 mm wide it was too big for the sliver check |
+| **real, and an engine bug** | "the node isn't centred on its trace". Measuring showed every *stroked* `path` was shifted up-left by exactly 2 × stroke width: Scribus places imported SVG by its drawn geometry and ignores the padded viewBox. Fixed with an invisible frame rect (the same trick the SVG assets already used). No review of the code had caught it. |
+| wrong | 1 (text "not centred" in its box: it is) |
+| faithful to the reference | the off-centre cloud: the AI reference has it 5 mm off. We centred it anyway (clean geometry wins) and widened the arch's gutter so the reference score still passes |
+| missed by the subagent | 2 that my control read caught (a yellow strip under the robot box, a cream line under the red bar) |
+
+I also wrongly dismissed one subagent finding (the server corner) on first look. The sliver check found
+it again at a wider threshold. Three independent views (agent, checks, me) each caught things the others
+didn't.
+
+**Tuning the sliver check with real data.** Running it at 0.6 / 1.0 / 1.5 / 2.0 mm on the poster gave
+7 / 11 / 27 / 47 findings. At 1.0 it caught two confirmed defects the default missed. From 1.5 up it
+flagged deliberate design (2 mm rules, outlines). So `min_feature` scales with viewing distance: 0.6 mm
+for labels, 1.0 mm for this poster.
+
+**Accepted findings.** One remaining sliver was a sharp point under the nose that is in the reference.
+Rather than lowering a threshold, a job can now list `accepted:` findings with a code, a box and a
+*required* reason. They become `I-ACCEPTED` and stay in the report. `E-*` errors can't be accepted.
+
+**Cost:**
+
+| | calls | output | processed | time |
+|---|---|---|---|---|
+| subagent scan (6 sheets) | 2 | 29k | 96k | 5 min |
+| main session: build the scan, verify 17 findings, fix everything | 33 | 46k | 9.6M | 16 min |
+
+The subagent's whole scan processed about 1 % of what the main session did, because it started with an
+empty context. That's the strongest argument so far for splitting work this way: hand an image-heavy
+read to a fresh, read-only agent, then *verify* what it returns in the main session.

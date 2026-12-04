@@ -87,6 +87,7 @@ and uses a reference score to decide when it's close enough:
 | `plate tree <job>` / `plate measure <job> a b` | frames, ink boxes, gaps and alignment in mm |
 | `plate compare <job> [ref.png] [--zoom x,y,w,h]` | side by side with a reference image and a match score; `--zoom` scores one area per colour |
 | `plate look <job> [--zoom "x,y,w,h;…"]` | the whole page plus zoomed tiles of every warning and reference region, in one image |
+| `plate look <job> --tiles` | coverage scan: the whole page as overlapping 100 mm tiles on contact sheets, with a coverage record |
 | `plate trace <job> --box x,y,w,h` | reference image → per-colour outlines with corner coordinates (measure, don't eyeball) |
 | `plate preview <asset.svg> --job <job>` | one SVG in ~1 s, over the reference, with area and outline scores |
 | `plate match '#30BEBC' …` | closest printable CMYK for screen colours, with ΔE |
