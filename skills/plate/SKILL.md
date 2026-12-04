@@ -78,6 +78,12 @@ Full yaml reference: [references/yaml.md](references/yaml.md).
 
 ## Gotchas
 
+- **Layer order beats element order.** Everything on `layer: Background` paints under all Content.
+  Art that bleeds off the page (and so must skip the safe-zone check) goes on Background *together with*
+  whatever it stacks with, in order; otherwise it silently disappears behind other shapes. Preflight
+  can't see this. Only the proof shows it.
+- **Font sizes from measurements, not guesses.** When matching a reference, compute size from the
+  font's advance widths vs the measured text width (fontTools) instead of iterating by eye.
 - Shell aliases can shadow tools (`gs` → git). If a command acts strangely, use the full path
   (`command -v gs`, `/opt/homebrew/bin/gs`).
 - Previews must be soft proofs (plate's own renders). `pdftoppm` misrepresents CMYK colour badly.
