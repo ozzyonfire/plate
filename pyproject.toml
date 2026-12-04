@@ -5,7 +5,7 @@ description = "Agent-native print production: describe a design in yaml, compile
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-dependencies = ["pyyaml", "pillow", "numpy", "fonttools", "segno", "svgelements"]
+dependencies = ["pyyaml", "pillow", "numpy", "fonttools", "segno", "svgelements", "opencv-python-headless"]
 
 [project.scripts]
 plate = "plate.cli:main"

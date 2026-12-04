@@ -6,8 +6,13 @@ The origin is the top-left of the **trim** box. Elements paint in order: later o
 ```yaml
 job: SKU-CODE                    # output file names (defaults to the folder name)
 title: ...                       # PDF title (required by PDF/X)
-reference: { src: ref.png, min_match: 0.85, min_region: 0.75 }   # optional; scored by verify, never placed
-                                 # also: tolerance (ΔE, default 12), slack_mm (position slack, default 3)
+reference:                       # optional; scored by verify, never placed
+  src: ref.png
+  min_match: 0.85                # whole page; also min_region (weakest grid cell, 0.75),
+                                 # tolerance (ΔE, 12), slack_mm (position slack, 3)
+  regions:                       # detail areas scored at ~4 px/mm, per palette colour
+    face: { box: [0, 110, 145, 140], min: 0.9, min_edges: 0.8 }   # box in trim mm
+  palette: { Red: "#ca1b0b" }    # optional; default = each swatch's ref (or soft-proofed CMYK)
 trim: { shape: circle, diameter: 127 }          # or { shape: rect, width: 152.4, height: 152.4, radius: 3 }
 bleed: 3
 safe: 3

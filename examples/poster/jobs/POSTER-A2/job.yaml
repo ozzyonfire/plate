@@ -8,7 +8,11 @@ job: POSTER-A2
 title: ozzyonfire poster (A2)
 brand: ozzyonfire
 # The AI-generated image this was rebuilt from. Reference only: scored by verify, never placed.
-reference: { src: assets/reference.png, min_match: 0.85 }
+reference:
+  src: assets/reference.png
+  min_match: 0.85
+  regions:                                   # small areas scored at high resolution, per colour
+    face: { box: [0, 110, 145, 140], min: 0.9 }   # head, glasses, ear, beard
 
 trim: { shape: rect, width: 420, height: 594 }
 bleed: 3
@@ -31,8 +35,8 @@ elements:
   - { id: tag, type: text, style: bar, text: "maker / developer / dad", x: 170.39, y: 139.34, w: 243.64, allow_overlap: [tag_bar] }
   - { id: lede, type: text, style: lede, text: "building worlds from\ntools and logic", x: 167.2, y: 190.29, w: 250.81 }
   # ---------- portrait block
-  - { id: yellow_edge, type: rect, x: -4.78, y: 119.43, w: 29.46, h: 183.13, fill: Yellow, layer: Background }
   - { id: red_disc, type: ellipse, cx: 84.4, cy: 187.11, w: 151.28, h: 199.05, fill: Red, layer: Background }
+  - { id: yellow_edge, type: rect, x: -4.78, y: 119.43, w: 29.46, h: 183.13, fill: Yellow, layer: Background }
   - { id: blue_quarter, type: path, d: "M 248 935 V 714 A 186 221 0 0 1 434 935 Z", scale: 0.398104, fill: Blue, layer: Background }
   - { id: portrait, type: vector, src: assets/portrait.svg, x: -4.78, y: 106.69, w: 147.3, colors: *palette, layer: Background }
   # ---------- tech row

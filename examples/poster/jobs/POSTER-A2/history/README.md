@@ -1,2 +1,3 @@
 - v1 (2026-12-04): first full rebuild from the reference
 - v2 (2026-12-04): second pass: portrait, people, arch; reference score 92/75
+- v3 (2026-12-04): third pass: portrait measured with plate trace; face 97% area, 86% outlines

@@ -31,6 +31,8 @@
 | W-HAIRLINE | stroke under 0.25 pt | thicken |
 | I-CODE-OK | barcode/QR scanned correctly (value shown) | quote it to the user |
 | W-REFERENCE-MATCH-LOW | build is below `reference.min_match` overall or `min_region` in its weakest grid cell | open `out/compare-heat.png` (magenta = different), fix the weakest cells first; see "When to stop" in SKILL.md |
+| W-REFERENCE-REGION-LOW | a `reference.regions` area is below its area (`min`) or outline (`min_edges`) target; names the worst colour, where it's extra/missing (trim mm) | open `out/overlay-<region>.png` (magenta = the reference's edges); iterate the asset with `plate preview` |
+| I-REFERENCE-REGION | region meets both targets | |
 | I-REFERENCE-MATCH | both reference targets met | look at the proof anyway: the score can't judge likeness or taste |
 | I-IMAGE-CROPPED / I-RGB-IMAGE | information | — |
 

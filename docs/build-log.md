@@ -227,3 +227,100 @@ round is a build plus one or two image reads on top of a long context. Two pract
 images and long JSON outputs are the expensive things to put in context, so the scorer prints one line
 and the heatmap is read only when needed; and a fresh session (or a subagent) per design pass would be
 far cheaper than one long conversation, which argues for the job folder holding all the state.
+
+### Third look: why is the person so hard? (discovery)
+
+The user, after the second pass: "you really need to work on the person, the details are all wrong."
+The score said 75% in the weakest cell, a pass. The face was still wrong. Before touching it, we asked
+*why* this is hard, and whether it's the plugin, the workflow or Scribus.
+
+**It isn't Scribus.** SVG paths import fine; Scribus will draw any geometry it's handed. The problems
+are in how the agent draws and how plate checks:
+
+1. **Drawing blind.** The portrait was ~15 overlapping polygons written as raw SVG coordinates, each
+   point estimated from a downscaled image, then a full ~1 minute build to see the result. That works for
+   bars, type and simple icons. A face is unforgiving: a few mm off in the nose, glasses or beard line
+   reads as "wrong person". The best jump in the second pass came from *measuring* (printing the
+   reference's colour classes along pixel rows), not from looking harder. Agents are much better with
+   numbers than with eyeballing pictures.
+2. **The score can't see a face.** It shrinks the page to ~300 px, blurs it, grades a 6 × 8 grid with
+   3 mm slack. Glasses, ear, mouth and beard edge are a few blurry pixels at that scale. The metric was
+   honest about the page and blind to the part that matters most.
+3. **A slow, coarse loop.** Every tweak to one icon rebuilds the whole poster through Scribus.
+4. **Missing drawing primitives, in plate not Scribus:** no boolean path operations (a designer builds
+   "head minus glasses", the agent had to compute every intersection by hand), no clipping, no quick
+   way to look at a single asset.
+
+**What to build:**
+
+| tool | fixes |
+|---|---|
+| `plate trace ref.png --region … --palette …` | per-colour outlines with exact corner coordinates: measure, don't estimate |
+| `plate compare --zoom … --overlay` | the reference's edges drawn over the build at full resolution |
+| `reference.regions` (e.g. face at 90%) | small areas scored at high resolution, reported per colour as shape overlap and offset in mm |
+| `plate preview asset.svg` | one asset rendered in under a second |
+| boolean ops on `path` | build shapes the way a designer does |
+
+**Open policy question:** is tracing the AI reference allowed? The rule "AI images are reference only,
+never placed" exists because AI artwork can be low quality, unprintable or of unclear ownership. Two
+readings: (a) *measure only*: the trace supplies coordinates and corners, the agent still authors every
+shape; (b) *traced geometry allowed*: outlines are simplified, recoloured to CMYK swatches and cleaned
+up. For a design that is the user's own idea from their own prompt, (b) seems reasonable, but it's the
+user's call and must be written into the skill either way. Default until decided: (a).
+
+### Third pass: measure, don't eyeball (what actually fixed the face)
+
+Built the tools from the discovery list, then redrew the person with them.
+
+- **`plate trace`** turns a region of the reference into per-colour outlines with corner coordinates
+  (pixels classified to the nearest palette colour in CIELAB, smoothed, contours simplified with
+  OpenCV). The whole portrait came back as 21 clean regions. The hair, beard and glasses are *one*
+  black shape, which is how the illustration is actually built.
+- **`plate preview asset.svg`** renders one SVG in about a second (PIL, no Scribus), composites it on
+  the reference and draws the **reference's edges in magenta on top**. That single picture showed every
+  problem at once: face too narrow, glasses a small rounded square instead of a thick frame with a brow
+  bar, ear too far left, beard the wrong shape. Six rounds of build-and-squint had never shown that.
+- **`reference.regions`** scores small areas (here the face) at ~4 px/mm, per colour, and reports
+  where shapes are extra or missing in mm.
+
+The portrait was rewritten from the traced corners in painting order: one black silhouette, then four
+cream pieces cut the forehead, cheek, lens and mouth out of it, then a circle for the ear. The glasses,
+beard line and ear edge are simply the black left between the cream pieces, as in the reference.
+Policy used: *measure only*. The shapes are authored (true circle, chosen corners, painting order),
+but they follow the traced corners closely. Honestly, the line between "measured" and "traced" is thin,
+and it's still the user's call which rule plate should state.
+
+**The metric was blind, and we proved it.** Scoring the old face in the full build gave **93%, a
+pass**, for a face the user had rightly called wrong. Area agreement is dominated by big flat masses
+(hair, skin). What people see is *outlines*. So regions now also report an outline score: an F-score of
+colour boundaries, i.e. how many of the reference's edges the build reproduces within 1 mm, and vice
+versa.
+
+| portrait | area | outlines |
+|---|---|---|
+| v1 (first poster) | 74% | 23% |
+| v2 (second pass) | 86% | 38% |
+| v3 (traced corners) | 99% | 94% |
+
+(preview scores, within the portrait asset.) In the real build the face region is 97% area and
+86% outlines, against targets of 90% and 80%.
+
+**A bug worth a paragraph.** While testing the outline score, black came back as "0% overlap". The
+culprit: Pillow stores CIELAB a*/b* as *signed* bytes. `getpixel()` returns them offset by 128, but numpy
+sees the raw two's-complement values. The image scorer decoded numpy's values as offset-128, so any
+colour near a* = 0 or b* = 0 (black, greys, near-neutrals) was scrambled: black looked like a vivid
+blue-green. `plate match` and the swatch drift check read colours with `getpixel` and were always
+correct, so the client's printed colours were never affected. **The page scores in the second-pass
+table above were computed with the bug**, so treat them as rough. Re-scored, the poster is 94% overall.
+I first misdiagnosed it as "LittleCMS breaks near black" and nearly shipped a hack. Printing the same
+pixel through both read paths settled it in one command. There's now a regression test.
+
+**One more lesson on numbers vs pictures.** The scorer said the ear was off, and my first move
+(lower, smaller) made it worse. The numbers said *where*, not *how*. One zoomed overlay showed the ear
+was simply a bigger circle (r 38, not 32) that merges into the neck. Use both: numbers to find the
+problem, the overlay to understand it.
+
+**Token cost of this pass** (Opus 5.5): the diagnosis discussion was 1 call (120k processed, 2.6k
+output). Building trace/preview/regions, finding the Lab bug and redrawing the portrait took 43 calls,
+51k output tokens and 7.0M processed (98% cache reads), over 12 minutes. About the same as each earlier
+pass, but this one fixed the face and left three reusable tools behind.

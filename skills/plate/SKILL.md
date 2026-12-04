@@ -29,6 +29,21 @@ around a missing engine.
 5. Repeat until only `E-PLACEHOLDER` remains (real assets needed) or nothing does.
 6. At a milestone, `plate snapshot <job> "<what changed>"` (or commit with git).
 
+## Rebuilding from a reference image: measure, don't eyeball
+
+You are far more accurate with numbers than with judging pictures. When matching a reference:
+
+1. `plate trace <job> --box x,y,w,h` turns a region of the reference into per-colour outlines with
+   corner coordinates (`out/trace.json`, `out/trace.svg`). Read the corners from it. Don't estimate
+   them from a downscaled image.
+2. Author the shapes yourself from those corners: polygons, true circles and arcs, in painting order
+   (e.g. a dark silhouette first, light pieces cut out of it). Don't paste the traced polygons in
+   wholesale: the reference stays reference.
+3. Iterate on an SVG asset with `plate preview <asset.svg> --job <job>`. It takes about 1 s, with no
+   Scribus run. It draws the reference's edges over the asset in magenta and reports area, outlines and,
+   per colour, where shapes are extra or missing. Rebuild the job only when the asset is right.
+4. `plate compare <job> --zoom x,y,w,h` scores one area of the real build the same way.
+
 ## When to stop
 
 Stop when **all** of these hold, then show the user and let them decide on taste:
@@ -37,6 +52,9 @@ Stop when **all** of these hold, then show the user and let them decide on taste
 - If the job rebuilds something from a reference image, `reference:` is set in the job and verify reports
   `I-REFERENCE-MATCH` (defaults: 85% of the page matches, and no 1/48 grid cell below 75%). Fix the
   weakest cells first: the overall number hides local failures like a face.
+- Any area where details carry the design (faces, hands, logos, lettering) is listed under
+  `reference.regions` and reports `I-REFERENCE-REGION`: area **and outlines** (default 90% / 80%).
+  Area alone passes a wrong face, because hair and skin are big flat masses; outlines don't.
 - You have looked at the proof and can name nothing that is obviously wrong.
 
 Stop **early** and check in when progress stalls: two rounds in a row that raise the weakest region by

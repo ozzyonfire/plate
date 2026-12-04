@@ -84,7 +84,9 @@ and uses a reference score to decide when it's close enough:
 | `plate build <job>` | build only |
 | `plate render <job> --zoom x,y,w,h` | zoomed soft proof (`--layer proof\|art\|content\|press`) |
 | `plate tree <job>` / `plate measure <job> a b` | frames, ink boxes, gaps and alignment in mm |
-| `plate compare <job> ref.png` | side by side with a reference image |
+| `plate compare <job> [ref.png] [--zoom x,y,w,h]` | side by side with a reference image and a match score; `--zoom` scores one area per colour |
+| `plate trace <job> --box x,y,w,h` | reference image → per-colour outlines with corner coordinates (measure, don't eyeball) |
+| `plate preview <asset.svg> --job <job>` | one SVG in ~1 s, over the reference, with area and outline scores |
 | `plate match '#30BEBC' …` | closest printable CMYK for screen colours, with ΔE |
 | `plate fonts [query]` | exact font names Scribus can use |
 | `plate init` / `new` / `compose` / `snapshot` | workspaces, scaffolding, merged view, history |

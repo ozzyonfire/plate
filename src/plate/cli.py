@@ -5,7 +5,9 @@
     plate render  <job> [--zoom x,y,w,h] [--dpi N] [--layer proof|art|content|press]
     plate tree    <job>                 resolved items: frame, ink bbox, overflow
     plate measure <job> <a> <b>         gaps / alignment between two items (ink + frame)
-    plate compare <job> <reference.png> side-by-side proof vs reference
+    plate compare <job> [ref.png] [--zoom x,y,w,h]  side by side + score; --zoom scores one area per colour
+    plate trace   <job|ref.png> [--box x,y,w,h] [--units px|mm]   reference -> per-colour outlines (measure)
+    plate preview <asset.svg> [--job <job>|--ref ref.png]   one SVG in ~1 s, over the reference, scored
     plate fonts   [query]               exact font names Scribus can use
     plate match   <r,g,b|#hex> ...      closest printable CMYK for sRGB colours (press profile)
 
@@ -527,7 +529,17 @@ def _reference_spec(j, root):
     src = (root / r["src"]).resolve()
     if not src.exists():
         raise SpecError(f"reference: missing {src}")
-    return {"src": str(src), "min_match": float(r.get("min_match", 0.85)),
+    from .look import job_palette
+    pal = ([(n, tuple(parse_rgb(h))) for n, h in r["palette"].items()] if r.get("palette")
+           else job_palette(j.get("swatches") or {}))
+    regions = {}
+    for name, reg in (r.get("regions") or {}).items():
+        reg = {"box": reg} if isinstance(reg, list) else dict(reg)
+        if len(reg.get("box", [])) != 4:
+            raise SpecError(f"reference.regions.{name}: box must be [x, y, w, h] in mm")
+        regions[name] = {"box": [mm(v) for v in reg["box"]], "min": float(reg.get("min", 0.9)),
+                         "min_edges": float(reg.get("min_edges", 0.8))}
+    return {"src": str(src), "palette": pal, "regions": regions, "min_match": float(r.get("min_match", 0.85)),
             "min_region": float(r.get("min_region", 0.75)), "slack_mm": float(r.get("slack_mm", 3)),
             "tolerance": float(r.get("tolerance", 12))}
 
@@ -552,8 +564,9 @@ def reference_score(proof_png, ref_path, page_mm, out, tolerance=12.0, grid=(6, 
     t = ImageCms.buildTransform(srgb, lab, "RGB", "LAB")
 
     def L(im):
-        v = np.asarray(ImageCms.applyTransform(im, t)).astype(float)
-        return np.stack([v[..., 0] * 100 / 255, v[..., 1] - 128, v[..., 2] - 128], -1)
+        v = np.asarray(ImageCms.applyTransform(im, t))
+        from .look import lab_array
+        return lab_array(v)
     la, lb = L(a), L(b)
     r = max(0, round(slack_mm * sz[0] / page_mm[0]))
     pad = np.pad(lb, ((r, r), (r, r), (0, 0)), mode="edge")
@@ -963,7 +976,29 @@ def cmd_build(job, verify=False):
                                      f'weakest region {sc["worst"][0]["match"]:.0%} (target {ref["min_region"]:.0%}). '
                                      f"Weakest: {worst}.",
                           "hint": f'Look at {sc["heatmap"]} and zoom into the weakest regions '
-                                  "(plate render --zoom x,y,w,h).", "score": sc})
+                                  "(plate compare <job> --zoom x,y,w,h).", "score": sc})
+            from .look import region_score
+            for name, reg in ref["regions"].items():
+                rs = region_score(out / ".plate" / "proof.pdf", ref["src"], R["page_mm"], reg["box"],
+                                  ref["palette"], out, name)
+                ok = rs["match"] >= reg["min"] and (rs["edges"] or 0) >= reg["min_edges"]
+                worst = rs["colors"][0] if rs["colors"] else None
+                detail = ""
+                if worst and not ok:
+                    bits = [f'{worst["color"]} overlaps {worst["iou"]:.0%}']
+                    if worst.get("offset_mm") and max(map(abs, worst["offset_mm"])) >= 1:
+                        bits.append(f'centre off by {worst["offset_mm"]} mm')
+                    if worst.get("extra_at"):
+                        bits.append(f'extra at {worst["extra_at"]}')
+                    if worst.get("missing_at"):
+                        bits.append(f'missing at {worst["missing_at"]}')
+                    detail = " Worst colour: " + ", ".join(bits) + "."
+                diags.append({"code": "I-REFERENCE-REGION" if ok else "W-REFERENCE-REGION-LOW",
+                              "severity": "info" if ok else "warning", "item": name,
+                              "message": f'Region "{name}": area {rs["match"]:.0%} (target {reg["min"]:.0%}), '
+                                         f'outlines {(rs["edges"] or 0):.0%} (target {reg["min_edges"]:.0%}).{detail}',
+                              "hint": f'Open {rs["overlay"]}: magenta lines are the reference\'s edges. '
+                                      "Boxes are [x, y, w, h] in trim mm.", "score": rs})
     tree = {"job": R["job"], "trim_mm": R["page_mm"], "shape": R["shape"], "bleed_mm": R["bleed_mm"],
             "safe_mm": R["safe_mm"], "items": [i for i in build["items"] if not i["id"].startswith("__")],
             "images": R["images"]}
@@ -1026,8 +1061,20 @@ def cmd_render(job, zoom=None, dpi=None, layer="proof"):
     print(png)
 
 
-def cmd_compare(job, ref):
-    _, _, out = job_paths(job)
+def cmd_compare(job, ref=None, zoom=None):
+    yml, root, out = job_paths(job)
+    spec = _reference_spec(load_job(yml, root), yml.parent)
+    ref = ref or (spec and spec["src"])
+    if not ref:
+        print("plate: no reference: pass an image or set reference: in the job", file=sys.stderr)
+        return 2
+    if zoom:
+        from .look import region_score, job_palette
+        tree = json.loads((out / ".plate" / "tree.json").read_text())
+        pal = spec["palette"] if spec else job_palette(load_job(yml, root).get("swatches") or {})
+        rs = region_score(out / ".plate" / "proof.pdf", ref, tree["trim_mm"], zoom, pal, out, "zoom")
+        print(json.dumps(rs, indent=1))
+        return 0
     proof = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "proof-trim.png", 150, trim_only=True)
     a = Image.open(proof).convert("RGB")
     b = Image.open(ref).convert("RGB")
@@ -1044,6 +1091,43 @@ def cmd_compare(job, ref):
     page = json.loads(tree.read_text())["trim_mm"] if tree.exists() else [1, 1]
     sc = reference_score(proof, ref, page, out)
     print(json.dumps({"compare": str(dst), **sc}, indent=1))
+
+
+def cmd_look(cmd, pos, opts):
+    """plate trace <job|image> [--box x,y,w,h] [--units px|mm] [--palette N=#hex,...] [--epsilon 1.5]
+    plate preview <asset.svg> [--ref image] [--job job] [--scale px-per-unit]"""
+    from .look import trace, preview, parse_palette, job_palette
+    target = Path(pos[0])
+    spec, page, out = None, None, Path(opts.get("out", "."))
+    job = opts.get("job") or (pos[0] if cmd == "trace" and not target.suffix else None)
+    if job:
+        yml, root, out = job_paths(job)
+        spec = _reference_spec(load_job(yml, root), yml.parent)
+        j = load_job(yml, root)
+        page = [mm(j["trim"].get("width", j["trim"].get("diameter"))),
+                mm(j["trim"].get("height", j["trim"].get("diameter")))]
+        out.mkdir(parents=True, exist_ok=True)
+    pal = parse_palette(opts["palette"]) if "palette" in opts else (spec["palette"] if spec else None)
+    if not pal:
+        print("plate: need --palette Name=#hex,... (or --job with a reference: block)", file=sys.stderr)
+        return 2
+    if cmd == "trace":
+        ref = spec["src"] if (job and spec) else str(target)
+        units = opts.get("units", "px")
+        box = [float(v) for v in opts["box"].split(",")] if "box" in opts else None
+        shapes = trace(ref, pal, box, float(opts.get("epsilon", 1.5)), float(opts.get("min-area", 40)),
+                       units, page, out)
+        for s in shapes[:int(opts.get("top", 25))]:
+            print(f'{s["color"]:<10}{" hole" if s["hole"] else "     "} area {s["area"]:>9}  bbox {s["bbox"]}  '
+                  f'{len(s["points"])} pts')
+        print(f"{len(shapes)} shapes ({units}); points in {out / 'trace.json'}, picture in {out / 'trace.svg'}")
+        return 0
+    ref = opts.get("ref") or (spec and spec["src"])
+    # outline tolerance in the SVG's own units (default 2.5 = 1 mm when units are ~0.4 mm, as in the poster)
+    r = preview(target, out if job else target.parent, ref, pal, float(opts.get("scale", 2)),
+                float(opts.get("within", 2.5)))
+    print(json.dumps(r, indent=1))
+    return 0
 
 
 def cmd_fonts(q=None, start="."):
@@ -1096,7 +1180,10 @@ def main(argv=None):
         zoom = [float(v) for v in opts["zoom"].split(",")] if "zoom" in opts else None
         return cmd_render(pos[0], zoom, int(opts["dpi"]) if "dpi" in opts else None, opts.get("layer", "proof"))
     if cmd == "compare":
-        return cmd_compare(pos[0], pos[1])
+        zoom = [float(v) for v in opts["zoom"].split(",")] if "zoom" in opts else None
+        return cmd_compare(pos[0], pos[1] if len(pos) > 1 else None, zoom)
+    if cmd in ("trace", "preview"):
+        return cmd_look(cmd, pos, opts)
     if cmd == "match":
         return cmd_match(pos)
     if cmd == "fonts":
