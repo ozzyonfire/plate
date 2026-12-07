@@ -10,6 +10,8 @@ reference:                       # optional; scored by verify, never placed
   src: ref.png
   min_match: 0.85                # whole page; also min_region (weakest grid cell, 0.75),
                                  # tolerance (ΔE, 12), slack_mm (position slack, 3)
+  cell_mm: 30                    # outline grid: cells under min_cell_edges (0.5) warn, worst max_cells (12)
+  margin: 3                      # the reference's own paper border (mm), left out of the grid
   regions:                       # detail areas scored at ~4 px/mm, per palette colour
     face: { box: [0, 110, 145, 140], min: 0.9, min_edges: 0.8 }   # box in trim mm
   palette: { Red: "#ca1b0b" }    # optional; default = each swatch's ref (or soft-proofed CMYK)
@@ -53,10 +55,12 @@ elements:
 - `layer:` Background | Content (default). Full-bleed items go on Background automatically.
 - Intentional overlaps: `allow_overlap: [otherId]` on the element.
 - Intentionally thin art (hairline grids, fine rules): `thin_ok: true` on the element skips `W-SLIVER`.
-- Per-object fidelity (needs `reference:`): `importance: high | normal | low` on an element makes verify
-  compare it with the reference in its own box (frame + 1.5 mm, or `ref_box: [x, y, w, h]` in trim mm
-  when the object sits somewhere else in the reference). Targets (area / outlines): high 92% / 85%,
-  normal 85% / 70%; low is reported in `out/.plate/objects.json` but never warns.
+- Per-object fidelity (needs `reference:`): verify compares **every** element with the reference in its
+  own box (frame + 1.5 mm, text + 3 mm, or `ref_box: [x, y, w, h]` in trim mm when the object sits
+  somewhere else in the reference). `importance: high | normal | low` sets the targets (area / outlines):
+  high 92% / 85%, normal (the default) 85% / 70%; low is reported in `out/.plate/objects.json` but never
+  warns. Page-sized backgrounds are left to the page score. Text is judged on its ink instead of outlines
+  (width, height, stroke weight, position: `W-REFERENCE-TYPE`).
 - Findings a person looked at and decided are intended, at job level:
   `accepted: [{ code: W-SLIVER, box: [x, y, w, h], reason: "sharp point, as designed" }]` (or `item:`
   instead of `box:`). They become `I-ACCEPTED` with the reason. A reason is required; `E-*` can't be accepted.

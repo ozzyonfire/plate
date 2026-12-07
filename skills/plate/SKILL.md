@@ -135,10 +135,14 @@ Full yaml reference: [references/yaml.md](references/yaml.md).
 ## Score objects, not just the page
 
 Area agreement hides wrong shapes: icons can be the right colour in the right place and still be
-drawn wrong. Give every meaningful object an `importance:` so verify scores it on its own (area and
-outlines) and names the worst. Fix worst-first with `plate trace` + `plate preview`, then rebuild:
-new shapes meet old neighbours, and the sliver check finds the seams. Keep every drawing inside its
-SVG's viewBox (`W-SVG-OUTSIDE-VIEWBOX`).
+drawn wrong. With a reference, verify scores every element on its own (area and outlines), text on its
+ink (width, height, stroke weight, position), and the page in 30 mm cells on outlines. The cells catch
+what no element covers: shapes never built, seams between objects. Mark what matters most
+`importance: high`, decorations `low`. Fix worst-first: `plate trace` the area, fit circles and ellipses
+to the traced points (least squares) rather than eyeballing radii, iterate with `plate preview`, then
+rebuild: new shapes meet old neighbours, and the sliver check finds the seams. Keep every drawing inside
+its SVG's viewBox (`W-SVG-OUTSIDE-VIEWBOX`). A type warning that says "lighter" or "narrower" at the
+right width is a typeface choice: ask before changing a brand style.
 
 ## Write down intent
 

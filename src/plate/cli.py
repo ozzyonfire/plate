@@ -601,7 +601,9 @@ def _reference_spec(j, root):
                          "min_edges": float(reg.get("min_edges", 0.8))}
     return {"src": str(src), "palette": pal, "regions": regions, "min_match": float(r.get("min_match", 0.85)),
             "min_region": float(r.get("min_region", 0.75)), "slack_mm": float(r.get("slack_mm", 3)),
-            "tolerance": float(r.get("tolerance", 12))}
+            "tolerance": float(r.get("tolerance", 12)), "cell_mm": float(r.get("cell_mm", 30)),
+            "min_cell_edges": float(r.get("min_cell_edges", 0.5)), "max_cells": int(r.get("max_cells", 12)),
+            "margin": float(mm(r.get("margin", 0)))}
 
 
 def reference_score(proof_png, ref_path, page_mm, out, tolerance=12.0, grid=(6, 8), slack_mm=3.0):
@@ -1116,37 +1118,125 @@ def svg_overflow(path, tol=0.5):
 
 
 OBJECT_TARGETS = {"high": (0.92, 0.85), "normal": (0.85, 0.7)}   # (area, outlines) by importance
+TYPE_TOL = {"size": 0.08, "weight": 0.15, "offset_mm": 2.0}       # text ink vs the reference
+
+
+def _ink(lbl, idx):
+    """Ink of one palette colour in a label map: bbox (px), area, mean stroke width (2*area/perimeter)."""
+    import cv2
+    m = (lbl == idx).astype(np.uint8)
+    # glyphs sit inside the padded box: colour touching the border is background (cream page round a bar)
+    n, cc = cv2.connectedComponents(m)
+    # (but only solid areas: a glyph that touches a rule running off the box is still a glyph)
+    border = set(np.unique(np.concatenate([cc[0], cc[-1], cc[:, 0], cc[:, -1]]))) - {0}
+    drop = []
+    for i in border:
+        ys, xs = np.nonzero(cc == i)
+        h, w = np.ptp(ys) + 1, np.ptp(xs) + 1
+        thin = (h < 0.15 * m.shape[0] and w > 0.3 * m.shape[1]) or (w < 0.15 * m.shape[1] and h > 0.3 * m.shape[0])
+        if thin or len(ys) > 0.6 * h * w:    # an edge strip (ragged paper) or a solid area
+            drop.append(i)
+    m = (m > 0) & ~np.isin(cc, drop)
+    if m.sum() < 30:
+        return None
+    ys, xs = np.nonzero(m)
+    x0, x1, y0, y1 = np.percentile(xs, 0.5), np.percentile(xs, 99.5), np.percentile(ys, 0.5), np.percentile(ys, 99.5)
+    edge = m.copy()
+    edge[1:-1, 1:-1] &= ~(m[:-2, 1:-1] & m[2:, 1:-1] & m[1:-1, :-2] & m[1:-1, 2:])
+    return {"box": (x0, y0, x1 - x0, y1 - y0), "area": int(m.sum()), "stroke": 2 * m.sum() / max(1, edge.sum())}
+
+
+def type_metrics(R, it, crop_a, crop_b, ppmm):
+    """Compare a text frame's ink with the reference's: width, height, stroke weight and position."""
+    from .look import label_map
+    styles = {s["name"]: s for s in R["styles"]}
+    colors = {styles[p["style"]]["color"] for p in it["paragraphs"] if p["style"] in styles}
+    names = [n for n, _ in R["reference"]["palette"]]
+    if len(colors) != 1 or next(iter(colors)) not in names:
+        return None
+    idx = names.index(next(iter(colors)))
+    pal = R["reference"]["palette"]
+    a, b = _ink(label_map(crop_a, pal, smooth=3), idx), _ink(label_map(crop_b, pal, smooth=3), idx)
+    if not a or not b:
+        return None
+    (ax, ay, aw, ah), (bx, by, bw, bh) = a["box"], b["box"]
+    return {"width": round(float(aw / max(1, bw)), 3), "height": round(float(ah / max(1, bh)), 3),
+            "weight": round(float(a["stroke"] / max(1e-6, b["stroke"])), 3),
+            "offset_mm": [round(float(ax - bx) / ppmm, 1), round(float(ay - by) / ppmm, 1)],
+            "color": next(iter(colors))}
+
+
+def _type_diag(it, tm, box):
+    bad = []
+    for k, word in (("width", ("wider", "narrower")), ("height", ("taller", "shorter")),
+                    ("weight", ("heavier", "lighter"))):
+        tol = TYPE_TOL["weight" if k == "weight" else "size"]
+        if abs(tm[k] - 1) > tol:
+            bad.append(f'{abs(tm[k] - 1):.0%} {word[0] if tm[k] > 1 else word[1]}'
+                       + (" strokes" if k == "weight" else ""))
+    dx, dy = tm["offset_mm"]
+    if max(abs(dx), abs(dy)) > TYPE_TOL["offset_mm"]:
+        bad.append(f"ink off by [{dx}, {dy}] mm")
+    desc = (f'width {tm["width"]:.0%}, height {tm["height"]:.0%}, stroke weight {tm["weight"]:.0%} of the '
+            f'reference, ink offset {tm["offset_mm"]} mm')
+    if not bad:
+        return {"code": "I-REFERENCE-TYPE", "severity": "info", "item": it["id"], "box_mm": box,
+                "message": f'"{it["id"]}" type matches the reference: {desc}.'}
+    return {"code": "W-REFERENCE-TYPE", "severity": "warning", "item": it["id"], "box_mm": box,
+            "message": f'"{it["id"]}" type differs from the reference: {", ".join(bad)} ({desc}).',
+            "hint": "Width and height are of the inked text, weight is mean stroke thickness. Too light or too "
+                    "narrow usually means the wrong typeface or weight (change the style in the brand); "
+                    "height alone means size; offset means x/y."}
 
 
 def object_diags(R, ref, out, ppmm=4):
-    """Per-object fidelity: every element whose author recorded `importance` or `ref_box` is compared with
-    the reference in its own box (`ref_box`, else its frame + 1.5 mm), on area and outlines.
-    importance: high | normal (default) | low (reported, never warns)."""
+    """Per-object fidelity: every element is compared with the reference in its own box (`ref_box`, else its
+    frame + 1.5 mm), on area and outlines; text also on its ink (width, height, stroke weight, position).
+    importance: high | normal (the default) | low (reported, never warns). Page-sized backgrounds are left to
+    the page score."""
     from .look import region_score
-    items = [i for i in R["items"] if i.get("importance") or i.get("ref_box")]
-    if not items:
-        return []
     tree = {t["id"]: t for t in json.loads((out / ".plate" / "tree.json").read_text())["items"]}
     page = render_png(out / ".plate" / "proof.pdf", out / ".plate" / "objects-page.png", int(ppmm * 25.4), trim_only=True)
     page = Image.open(page).convert("RGB")
+    refim = Image.open(ref["src"]).convert("RGB")
+    W, H = R["page_mm"]
+    k = refim.width / W
     diags, rows = [], []
-    for it in items:
+    for it in R["items"]:
+        if it["id"].endswith("__label") or it["id"].endswith("__stroke") or it.get("layer") in ("Dieline", "Guides"):
+            continue
         imp = it.get("importance") or "normal"
+        frame = tree.get(it["id"], {}).get("frame")
         if it.get("ref_box"):
             box = it["ref_box"]
-        elif it["id"] in tree:
-            x, y, w, h = tree[it["id"]]["frame"]
-            box = [x - 1.5, y - 1.5, w + 3, h + 3]
+        elif frame:
+            x, y, w, h = frame
+            pad = 3 if it["type"] == "text" else 1.5
+            box = [x - pad, y - pad, w + 2 * pad, h + 2 * pad]
         else:
             continue
-        W, H = R["page_mm"]
-        box = [max(0, box[0]), max(0, box[1]), min(box[2], W - max(0, box[0])), min(box[3], H - max(0, box[1]))]
+        x0, y0 = max(0, box[0]), max(0, box[1])
+        box = [x0, y0, min(box[0] + box[2], W) - x0, min(box[1] + box[3], H) - y0]
+        if box[2] < 2 or box[3] < 2 or box[2] * box[3] > 0.4 * W * H:
+            continue
         rs = region_score(None, ref["src"], R["page_mm"], box, ref["palette"], out, f'obj-{it["id"]}', ppmm, page)
         edges = rs["edges"] or 0
-        rows.append({"id": it["id"], "importance": imp, "area": rs["match"], "outlines": edges, "box_mm": box})
+        row = {"id": it["id"], "importance": imp, "area": rs["match"], "outlines": edges, "box_mm": box}
+        tm = None
+        if it["type"] == "text":
+            q = page.width / W
+            ca = page.crop(tuple(round(v * q) for v in (box[0], box[1], box[0] + box[2], box[1] + box[3])))
+            cb = refim.crop(tuple(round(v * k) for v in (box[0], box[1], box[0] + box[2], box[1] + box[3])))
+            tm = type_metrics(R, it, ca, cb.resize(ca.size, Image.LANCZOS), q)
+            row["type"] = tm
+        rows.append(row)
         if imp == "low":
             continue
+        if tm:
+            diags.append(_type_diag(it, tm, box))
         amin, emin = OBJECT_TARGETS.get(imp, OBJECT_TARGETS["normal"])
+        if tm:
+            emin = 0   # letterforms in a reference image are rarely a real typeface: the type check judges text
         ok = rs["match"] >= amin and edges >= emin
         worst = rs["colors"][0] if rs["colors"] else {}
         hint = (f'Open {rs["overlay"]} (magenta = the reference\'s edges). Redraw with plate trace + plate preview.'
@@ -1154,10 +1244,75 @@ def object_diags(R, ref, out, ppmm=4):
         diags.append({"code": "I-REFERENCE-OBJECT" if ok else "W-REFERENCE-OBJECT-LOW",
                       "severity": "info" if ok else "warning", "item": it["id"], "box_mm": box,
                       "message": f'"{it["id"]}" ({imp}): area {rs["match"]:.0%} (target {amin:.0%}), '
-                                 f'outlines {edges:.0%} (target {emin:.0%}).', "hint": hint})
+                                 f'outlines {edges:.0%}' + (f' (target {emin:.0%}).' if emin else ' (text: see the type check).'),
+                      "hint": hint})
     rows.sort(key=lambda r: r["outlines"])
     (out / ".plate" / "objects.json").write_text(json.dumps(rows, indent=1))
+    acc = {a["item"] for a in R.get("accepted") or [] if a["code"] == "W-REFERENCE-OBJECT-LOW" and a.get("item")}
+    skip = [r["box_mm"] for r in rows if r["id"] in acc]
+    return diags + cell_diags(R, ref, out, page, ppmm, tree, skip)
+
+
+def cell_diags(R, ref, out, page, ppmm, tree, skip=()):
+    """The page in `cell_mm` squares (default 30), each scored on outlines. Catches what no element covers:
+    shapes that were never built, and seams between objects. Lists cells under `min_cell_edges`, worst first.
+    Text frames (judged by the type check) and `skip` boxes (accepted objects) are left out of each cell."""
+    from .look import label_map, edge_score, region_score
+    W, H = R["page_mm"]
+    q = page.width / W
+    refim = Image.open(ref["src"]).convert("RGB").resize(page.size, Image.LANCZOS)
+    la, lb = label_map(page, ref["palette"]), label_map(refim, ref["palette"])
+    keep = np.ones(la.shape, bool)
+    masked = [v["frame"] for v in tree.values() if v.get("type") == "text" and v.get("frame")] + list(skip)
+    for x, y, w, h in masked:
+        keep[max(0, round(y * q)):round((y + h) * q), max(0, round(x * q)):round((x + w) * q)] = False
+    mg = round(ref.get("margin", 0) * q)   # the reference's own paper border, where our art runs into the bleed
+    if mg:
+        keep[:mg], keep[-mg:], keep[:, :mg], keep[:, -mg:] = False, False, False, False
+    c = ref.get("cell_mm", 30)
+    cells = []
+    for gy in range(int(np.ceil(H / c))):
+        for gx in range(int(np.ceil(W / c))):
+            box = [gx * c, gy * c, min(c, W - gx * c), min(c, H - gy * c)]
+            if box[2] < c / 3 or box[3] < c / 3:
+                continue
+            sl = (slice(round(box[1] * q), round((box[1] + box[3]) * q)), slice(round(box[0] * q), round((box[0] + box[2]) * q)))
+            fp = keep[sl]
+            if fp.mean() < 0.4:
+                continue
+            e = edge_score(la[sl], lb[sl], q, fp)
+            if e is None:
+                continue
+            cells.append({"box_mm": box, "area": round(float((la[sl] == lb[sl])[fp].mean()), 3), "outlines": e})
+    cells.sort(key=lambda r: r["outlines"])
+    (out / ".plate" / "cells.json").write_text(json.dumps(cells, indent=1))
+    lim = ref.get("min_cell_edges", 0.5)
+    (out / "cells").mkdir(exist_ok=True)
+    for f in (out / "cells").glob("*.png"):
+        f.unlink()
+    diags = []
+    for cell in [x for x in cells if x["outlines"] < lim][:ref.get("max_cells", 12)]:
+        b = cell["box_mm"]
+        name = f"x{b[0]:.0f}-y{b[1]:.0f}"
+        rs = region_score(None, ref["src"], R["page_mm"], b, ref["palette"], out / "cells", name, ppmm, page)
+        who = [t for t, v in tree.items() if v.get("frame") and _overlaps(v["frame"], b)
+               and not t.startswith("__") and not t.endswith("__label") and v["frame"][2] * v["frame"][3] < 0.4 * W * H]
+        wc = rs["colors"][0] if rs["colors"] else {}
+        where = ""
+        if wc.get("missing_at"):
+            where += f' Missing {wc["color"]} at {wc["missing_at"]}.'
+        if wc.get("extra_at"):
+            where += f' Extra {wc["color"]} at {wc["extra_at"]}.'
+        diags.append({"code": "W-REFERENCE-CELL-LOW", "severity": "warning", "box_mm": b,
+                      "message": f'Cell {b}: outlines {cell["outlines"]:.0%} (target {lim:.0%}), area {cell["area"]:.0%}. '
+                                 f'Elements here: {", ".join(who[-6:]) or "none"}.{where}',
+                      "hint": f'Open {rs["overlay"]} (magenta = the reference\'s edges). Something here is missing, '
+                              "extra or misplaced, possibly not an element at all yet."})
     return diags
+
+
+def _overlaps(f, b):
+    return f[0] < b[0] + b[2] and f[0] + f[2] > b[0] and f[1] < b[1] + b[3] and f[1] + f[3] > b[1]
 
 
 def sliver_diags(R, out, dpi=254):

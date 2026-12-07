@@ -204,7 +204,8 @@ def _shift(r, ox, oy):
     return r
 
 
-def region_score(proof_pdf, ref_path, page_mm, box_mm, palette, out, name="region", ppmm=4, page_png=None):
+def region_score(proof_pdf, ref_path, page_mm, box_mm, palette, out, name="region", ppmm=4, page_png=None,
+                 overlay=True):
     """Score one trim-mm box of the build against the same box of the reference.
     `page_png`: an already-rendered trim-only proof at `ppmm` (to score many boxes from one render)."""
     from .cli import render_png
@@ -222,8 +223,9 @@ def region_score(proof_pdf, ref_path, page_mm, box_mm, palette, out, name="regio
     b = ref.crop((round(x * k), round(y * k), round((x + w) * k), round((y + h) * k))).resize(a.size, Image.LANCZOS)
     la, lb = label_map(a, palette), label_map(b, palette)
     r = _shift(compare_labels(la, lb, palette, 1 / ppmm, slack_px=max(1, round(ppmm * 0.5))), x, y)
-    overlay_image(a, lb).save(out / f"overlay-{name}.png")
-    r["overlay"] = str(out / f"overlay-{name}.png")
+    if overlay:
+        overlay_image(a, lb).save(out / f"overlay-{name}.png")
+        r["overlay"] = str(out / f"overlay-{name}.png")
     return r
 
 

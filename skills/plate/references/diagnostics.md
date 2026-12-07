@@ -38,6 +38,9 @@
 | W-SVG-OUTSIDE-VIEWBOX | an SVG draws outside its viewBox; Scribus places SVG by what is drawn, so the art lands scaled and shifted | widen the viewBox (and `w`) or trim the drawing |
 | W-REFERENCE-OBJECT-LOW | an object with `importance`/`ref_box` misses its reference targets (area, outlines) | open the overlay it names; redraw from `plate trace` corners, iterate with `plate preview` |
 | I-REFERENCE-OBJECT | that object meets both targets | nothing |
+| W-REFERENCE-TYPE | a text element's ink differs from the reference: width or height by > 8%, stroke weight by > 15%, or position by > 2 mm | lighter or narrower: the wrong face or weight (change the brand style); height alone: size; offset: x/y |
+| I-REFERENCE-TYPE | the text's ink matches | nothing |
+| W-REFERENCE-CELL-LOW | a `cell_mm` square of the page whose outlines disagree with the reference (text frames and accepted objects left out): often something that is not an element yet | open the overlay it names in out/cells/; trace the area and add or fix the shape |
 | I-ACCEPTED | a warning the job's `accepted:` list covers, with its reason | nothing; re-read the reason if the design changed | look at the proof anyway: the score can't judge likeness or taste |
 | I-IMAGE-CROPPED / I-RGB-IMAGE | information | — |
 

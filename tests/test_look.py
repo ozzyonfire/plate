@@ -119,3 +119,17 @@ def test_svg_overflow(tmp_path):
     stroked.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50">'
                        '<rect x="10" y="10" width="50" height="38" fill="#000" stroke="#fff" stroke-width="8"/></svg>')
     assert svg_overflow(stroked) == 2.0
+
+
+def test_ink_metrics():
+    """_ink: box and mean stroke width of one colour; border-touching solid areas are dropped."""
+    import numpy as np
+    from plate.cli import _ink
+    lbl = np.zeros((100, 200), np.uint8)
+    lbl[30:70, 20:28] = 1          # an 8 px stroke
+    lbl[30:70, 60:76] = 1          # a 16 px stroke
+    lbl[0:10, :] = 1               # background strip along the border: not ink
+    r = _ink(lbl, 1)
+    x, y, w, h = r["box"]
+    assert 19 <= x <= 21 and 29 <= y <= 31 and 54 <= w <= 57 and 38 <= h <= 40
+    assert 9 <= r["stroke"] <= 13

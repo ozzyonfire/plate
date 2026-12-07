@@ -578,3 +578,77 @@ Page match is 96 %, the face 97 % / 85 %.
 what each pass couldn't see: reference scores, regions, trace and preview, the sliver check, `look`,
 tile scans with a subagent, per-object scores, accepted findings, and two Scribus placement traps
 turned into a fix and a check.
+
+### Eighth pass: checks for what nobody marked
+
+After pass 7 every scored object passed, and the poster still wasn't right. The user: *"what is left to
+do to catch the other issues? It's still not perfect."*
+
+The honest answer: the remaining mistakes were all in places no check looked. Per-object scores
+covered the 11 objects I had given an `importance`. Text, background shapes, and anything never built
+at all were left to the page score, whose 70 mm cells average small mistakes away. Scoring the page by
+hand in 30 mm cells on outlines found five clear misses in a minute: the title's typeface, a yellow
+wedge that had never been drawn, and three background shapes in the wrong size or place.
+
+So two checks went into `verify`:
+
+1. **Every element is scored by default** when there's a reference (`importance: low` opts out;
+   page-sized backgrounds are left to the page score). **Text is scored on its ink**: the width and
+   height of the inked text, its mean stroke thickness (2 × area / perimeter, which doesn't depend on
+   size), and its position, all compared with the same box of the reference. Letterforms in an
+   AI-generated reference are never a real typeface, so text skips the outline target and the type
+   check judges it instead.
+2. **A 30 mm outline grid.** Every cell of the page is scored on outlines. Text frames, accepted objects
+   and the reference's own paper border (`margin`) are left out, and the worst cells are listed, each
+   with the elements in it and where colour is missing or extra. This is the only layer that can find
+   a shape that isn't an element yet.
+
+The first run: 32 warnings. Four were the tool being wrong, and fixing those was most of the work:
+
+- Cream text on a red bar: the 3 mm padding round a text frame caught the cream page beside the bar,
+  so the tag "grew" 63 %. Fix: colour regions touching the box border are background, if they're
+  solid or a thin strip along the edge.
+- The first version of that fix also threw away the title's "E", which touches the vertical rules in
+  the reference. Ragged paper at the band's top edge then broke it a second way. Three rules later it
+  holds; each failure is a test case now.
+- Cells inside the title flagged letterforms (already judged by the type check), and cells round the
+  cloud flagged a departure the user had accepted. Both are now masked out of the grid.
+
+**The title.** The type check said: same width, **26 % shorter, 22 % lighter strokes**. That's the
+signature of a condensed face, not a wrong size. The user agreed to switch the display style from Futura
+Bold to Futura Condensed ExtraBold. That's a brand change, so I asked first. Three builds tuned size,
+tracking and position to: width 99 %, height 98 %, weight 101 %, offset 0.0 mm.
+
+**The shapes.** Every fix was `plate trace` on the flagged area, then a least-squares fit to the traced
+points instead of eyeballed radii:
+
+| element | what the checks said | what it was |
+|---|---|---|
+| top-left corner | cell: yellow missing | the red disc is an ellipse 24 mm wider and 12 mm further left than first measured (18 points, residual ≤ 4 px), and the yellow strip's top follows the disc's own arc. That *is* the wedge |
+| yellow half-disc | cell: extra yellow | circle r 200 px centred at x 576, not r 215 at 590 |
+| yellow quarter-disc | outlines 55 % | ellipse 194 × 172 px, not a 200 px circle |
+| cup panel / red post | red post area 53 % | the black panel starts 14 mm further right; only a cap bar crosses the post |
+| tag bar | cell: red missing | runs to the edge like the blue strip; 1.6 mm taller |
+| red L | outlines 27 % | inner corner radius 95 px, not 50 |
+| arch | outlines 56 % | circle r 108 centred 19 px right of ours; its right side runs under the rule |
+| red strip, node, cord, low rule, tag and band text | small misses | traced positions and sizes |
+
+Each redraw left a seam, as always, and the sliver check found all three.
+
+![pass 7, pass 8 and the reference, in the areas the new checks flagged](images/pass8-before-after.png)
+
+**Result:** 13 warnings left, from 32. Page match 98 % (was 96 %). All five text elements match the
+reference's type. What remains I've left unaccepted for the user to judge:
+
+- the red disc edge off by 1–2 mm in places (the reference's disc isn't a true ellipse)
+- details inside the portrait
+- the wire under the arch
+- the reference's bottom-left border
+- six objects a few points under 70 % outlines
+
+**What this pass shows.** Per-object scoring only covers the objects someone thought to name, so it
+misses what nobody marked. The grid needs no names, so it catches the unmarked. The type check turns
+"looks a bit light" into a number you can act on, and the number shows when a choice belongs to the
+person, as the typeface did.
+
+**Cost:** 65 calls, 67k output, 8.2M processed (main session).

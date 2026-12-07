@@ -5,3 +5,4 @@
 - v5 (2026-12-04): tile scan pass: subagent findings fixed, path offset bug, accepted findings
 - v6 (2026-12-04): pass 6: per-object scores, five icons traced and redrawn
 - v7 (2026-12-04): pass 7: all objects pass or are accepted (screwdriver kept by request)
+- v8 (2026-12-04): pass 8 every element and 30 mm cells scored, title in Futura Condensed ExtraBold
